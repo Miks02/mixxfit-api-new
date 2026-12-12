@@ -1,7 +1,9 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Domain.Entities.Users;
 using MixxFit.Api.Infrastructure.Persistence;
 
@@ -9,11 +11,20 @@ namespace MixxFit.Api.Infrastructure.Security;
 
 public static class SecurityRegistration
 {
-    public static void AddSecurity(this IServiceCollection services, IConfiguration configuration)
+    public static void AddSecurity(this IServiceCollection services)
     {
-        var issuerSigningKey = configuration["JwtConfig:Token"]!;
-        var validIssuer = configuration["JwtConfig:Issuer"]!;
-        var validAudience = configuration["JwtConfig:Audience"]!;
+        services.AddOptions<JwtOptions>()
+            .BindConfiguration(JwtOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<RefreshTokenOptions>()
+            .BindConfiguration(RefreshTokenOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate(o => o.MobileExpirationInDays >= o.ExpirationInDays,
+                $"{RefreshTokenOptions.SectionName}:MobileExpirationInDays must be greater than or equal to ExpirationInDays.")
+            .ValidateOnStart();
+
         services.AddIdentity<User, IdentityRole>(options =>
             {
                 options.User.RequireUniqueEmail = true;
@@ -46,34 +57,41 @@ public static class SecurityRegistration
             options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
             options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
         })
-        .AddJwtBearer(options =>
-        {
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ClockSkew = TimeSpan.Zero,
-                ValidIssuer = validIssuer,
-                ValidAudience = validAudience,
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(issuerSigningKey))
-            };
+        .AddJwtBearer();
 
-            options.Events = new JwtBearerEvents
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<JwtOptions>>((bearer, jwtOptions) =>
             {
-                OnMessageReceived = ctx =>
+                var jwt = jwtOptions.Value;
+
+                bearer.TokenValidationParameters = new TokenValidationParameters
                 {
-                    ctx.Request.Cookies.TryGetValue("AccessToken", out var accessToken);
-                    if (!string.IsNullOrWhiteSpace(accessToken))
-                        ctx.Token = accessToken;
-                    return Task.CompletedTask;
-                }
-            };
-        });
-    
+                    ClockSkew = TimeSpan.Zero,
+                    ValidIssuer = jwt.Issuer,
+                    ValidAudience = jwt.Audience,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Token))
+                };
+
+                bearer.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = ctx =>
+                    {
+                        ctx.Request.Cookies.TryGetValue(AuthCookies.AccessToken, out var accessToken);
+                        if (!string.IsNullOrWhiteSpace(accessToken))
+                            ctx.Token = accessToken;
+                        return Task.CompletedTask;
+                    }
+                };
+            });
+
         services.AddAuthorization(options =>
         {
             options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
             options.AddPolicy("Client", policy => policy.RequireRole("Client"));
         });
+
+        
         
     }
 }
