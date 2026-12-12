@@ -15,7 +15,7 @@ public static class InfrastructureRegistration
         services.AddAuthentication();
         services.AddAuthorization();
         services.AddHttpContextAccessor();
-        services.AddOpenApi(); 
+        services.AddOpenApi();
         services.AddCustomProblemDetails();
         services.AddValidatorsFromAssemblyContaining<Program>();
         services.AddSingleton(Parser.GetDefault(new ParserOptions { UseCompiledRegex = true }));
