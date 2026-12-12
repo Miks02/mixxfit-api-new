@@ -6,6 +6,7 @@ using MixxFit.Api.Infrastructure.Decorators;
 using MixxFit.Api.Infrastructure.Exceptions.Handlers;
 using MixxFit.Api.Infrastructure.Persistence;
 using MixxFit.Api.Infrastructure.ProblemDetails;
+using MixxFit.Api.Infrastructure.RateLimiting;
 using MixxFit.Api.Infrastructure.Utility;
 using UAParser;
 
@@ -22,6 +23,7 @@ public static class InfrastructureRegistration
         services.AddUtility();
         services.AddOpenApi();
         services.AddCustomProblemDetails();
+        services.AddGlobalRateLimiter();
         services.AddExceptionHandler<UnauthorizedAccessExceptionHandler>();
         services.AddExceptionHandler<TokensRevokedExceptionHandler>();
         services.AddExceptionHandler<RefreshTokenReuseExceptionHandler>();
@@ -31,6 +33,8 @@ public static class InfrastructureRegistration
         services.AddValidatorsFromAssemblyContaining<Program>();
         services.AddSingleton(Parser.GetDefault(new ParserOptions { UseCompiledRegex = true }));
         services.AddPersistence(configuration);
+        
+        // TODO: Uncomment these lines once the first handler is implemented
         //services.AddHandlers();
         //services.AddDecorators();
         services.Configure<JsonOptions>(options =>
