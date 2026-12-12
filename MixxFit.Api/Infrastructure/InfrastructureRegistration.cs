@@ -2,11 +2,11 @@ using System.Text.Json.Serialization;
 using FluentValidation;
 using Microsoft.AspNetCore.Http.Json;
 using MixxFit.Api.Common.Interfaces;
-using MixxFit.Api.Infrastructure.Decorators;
 using MixxFit.Api.Infrastructure.Exceptions.Handlers;
 using MixxFit.Api.Infrastructure.Persistence;
 using MixxFit.Api.Infrastructure.ProblemDetails;
 using MixxFit.Api.Infrastructure.RateLimiting;
+using MixxFit.Api.Infrastructure.Security;
 using MixxFit.Api.Infrastructure.Utility;
 using UAParser;
 
@@ -17,8 +17,7 @@ public static class InfrastructureRegistration
     public static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton(TimeProvider.System);
-        services.AddAuthentication();
-        services.AddAuthorization();
+        services.AddSecurity();
         services.AddHttpContextAccessor();
         services.AddUtility();
         services.AddOpenApi();
