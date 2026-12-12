@@ -14,10 +14,10 @@ namespace MixxFit.Api.Infrastructure;
 
 public static class InfrastructureRegistration
 {
-    public static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    public static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         services.AddSingleton(TimeProvider.System);
-        services.AddSecurity();
+        services.AddSecurity(environment);
         services.AddHttpContextAccessor();
         services.AddUtility();
         services.AddOpenApi();
@@ -31,7 +31,7 @@ public static class InfrastructureRegistration
         services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddValidatorsFromAssemblyContaining<Program>();
         services.AddSingleton(Parser.GetDefault(new ParserOptions { UseCompiledRegex = true }));
-        services.AddPersistence(configuration);
+        services.AddPersistence(configuration, environment);
         
         // TODO: Uncomment these lines once the first handler is implemented
         //services.AddHandlers();

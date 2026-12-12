@@ -11,27 +11,8 @@ namespace MixxFit.Api.Infrastructure.Security;
 
 public static class SecurityRegistration
 {
-    public static void AddSecurity(this IServiceCollection services)
+    public static void AddSecurity(this IServiceCollection services, IHostEnvironment environment)
     {
-        services.AddOptions<JwtOptions>()
-            .BindConfiguration(JwtOptions.SectionName)
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
-
-        services.AddOptions<RefreshTokenOptions>()
-            .BindConfiguration(RefreshTokenOptions.SectionName)
-            .ValidateDataAnnotations()
-            .Validate(o => o.MobileExpirationInDays >= o.ExpirationInDays,
-                $"{RefreshTokenOptions.SectionName}:MobileExpirationInDays must be greater than or equal to ExpirationInDays.")
-            .ValidateOnStart();
-
-        services.AddOptions<AuthCookieOptions>()
-            .BindConfiguration(AuthCookieOptions.SectionName)
-            .Validate(o => string.IsNullOrWhiteSpace(o.Domain)
-                           || Uri.CheckHostName(o.Domain.TrimStart('.')) == UriHostNameType.Dns,
-                $"{AuthCookieOptions.SectionName}:Domain must be a host name like '.mixxfit.com' (no scheme, port or path).")
-            .ValidateOnStart();
-
         services.AddIdentity<User, IdentityRole>(options =>
             {
                 options.User.RequireUniqueEmail = true;
@@ -94,13 +75,55 @@ public static class SecurityRegistration
 
         services.AddAuthorization(options =>
         {
-            options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
-            options.AddPolicy("Client", policy => policy.RequireRole("Client"));
+            options.AddPolicy(UserRoles.Admin, policy => policy.RequireRole(UserRoles.Admin));
+            options.AddPolicy(UserRoles.Coach, policy => policy.RequireRole(UserRoles.Coach));
+            options.AddPolicy(UserRoles.Client, policy => policy.RequireRole(UserRoles.Client));
         });
 
+        services.AddSecurityOptions(environment);
         
         services.AddScoped<IUserProvider, UserProvider>();
         services.AddScoped<ICookieProvider, CookieProvider>();
         services.AddScoped<ITokenService, TokenService>();
+    }
+
+    private static void AddSecurityOptions(this IServiceCollection services, IHostEnvironment environment)
+    {
+        services.AddOptions<JwtOptions>()
+            .BindConfiguration(JwtOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<RefreshTokenOptions>()
+            .BindConfiguration(RefreshTokenOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate(o => o.MobileExpirationInDays >= o.ExpirationInDays,
+                $"{RefreshTokenOptions.SectionName}:MobileExpirationInDays must be greater than or equal to ExpirationInDays.")
+            .ValidateOnStart();
+
+        services.AddOptions<AuthCookieOptions>()
+            .BindConfiguration(AuthCookieOptions.SectionName)
+            .Validate(o => string.IsNullOrWhiteSpace(o.Domain)
+                           || Uri.CheckHostName(o.Domain.TrimStart('.')) == UriHostNameType.Dns,
+                $"{AuthCookieOptions.SectionName}:Domain must be a host name like '.mixxfit.com' (no scheme, port or path).")
+            .ValidateOnStart();
+
+        services.AddOptions<AdminSeedOptions>()
+            .BindConfiguration(AdminSeedOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        if (environment.IsDevelopment())
+        {
+            services.AddOptions<CoachSeedOptions>()
+                .BindConfiguration(CoachSeedOptions.SectionName)
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
+            services.AddOptions<ClientSeedOptions>()
+                .BindConfiguration(ClientSeedOptions.SectionName)
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+        }
     }
 }

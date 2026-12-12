@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using MixxFit.Api.Infrastructure;
+using MixxFit.Api.Infrastructure.Persistence;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -7,9 +8,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 builder.Host.UseSerilog((context, config) => config.ReadFrom.Configuration(context.Configuration));
-builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
+
+await app.MapSeeders();
 
 app.UseExceptionHandler();
 
