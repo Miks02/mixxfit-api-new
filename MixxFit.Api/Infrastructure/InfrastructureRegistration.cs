@@ -6,6 +6,7 @@ using MixxFit.Api.Infrastructure.Decorators;
 using MixxFit.Api.Infrastructure.Exceptions.Handlers;
 using MixxFit.Api.Infrastructure.Persistence;
 using MixxFit.Api.Infrastructure.ProblemDetails;
+using MixxFit.Api.Infrastructure.Utility;
 using UAParser;
 
 namespace MixxFit.Api.Infrastructure;
@@ -18,6 +19,7 @@ public static class InfrastructureRegistration
         services.AddAuthentication();
         services.AddAuthorization();
         services.AddHttpContextAccessor();
+        services.AddUtility();
         services.AddOpenApi();
         services.AddCustomProblemDetails();
         services.AddExceptionHandler<UnauthorizedAccessExceptionHandler>();
