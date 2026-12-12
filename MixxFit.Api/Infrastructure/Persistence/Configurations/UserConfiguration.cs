@@ -13,5 +13,8 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(x => x.LastName)
             .HasMaxLength(50);
+
+        builder.Navigation(x => x.RefreshTokens)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
