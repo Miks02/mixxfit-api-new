@@ -11,12 +11,14 @@ public static class InfrastructureRegistration
 {
     public static void AddInfrastructure(this IServiceCollection services)
     {
+        services.AddAuthentication();
+        services.AddAuthorization();
         services.AddHttpContextAccessor();
         services.AddOpenApi(); 
         services.AddCustomProblemDetails();
         services.AddSingleton(Parser.GetDefault(new ParserOptions { UseCompiledRegex = true }));
-        services.AddHandlers();
-        services.AddDecorators();
+        //services.AddHandlers();
+        //services.AddDecorators();
         services.Configure<JsonOptions>(options =>
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     }
