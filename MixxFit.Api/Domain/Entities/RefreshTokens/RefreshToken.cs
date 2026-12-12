@@ -125,13 +125,16 @@ public class RefreshToken : IAuditable
             UserId = userId,
             SessionId = sessionId,
             ClientType = clientType,
-            UserAgent = Truncate(string.IsNullOrWhiteSpace(userAgent) ? "Unknown" : userAgent, RefreshTokenConstants.MaxUserAgentLength),
-            CreatedByIp = Truncate(userIp, RefreshTokenConstants.MaxIpLength),
+            UserAgent = OrUnknown(userAgent, RefreshTokenConstants.MaxUserAgentLength),
+            CreatedByIp = OrUnknown(userIp, RefreshTokenConstants.MaxIpLength),
             ExpiresAt = expiresAt,
             DeviceName = deviceName,
             Platform = platform
         };
     }
+
+    private static string OrUnknown(string? value, int maxLength)
+        => string.IsNullOrWhiteSpace(value) ? "Unknown" : Truncate(value, maxLength);
 
     private static string Truncate(string value, int maxLength)
         => value.Length <= maxLength ? value : value[..maxLength];
