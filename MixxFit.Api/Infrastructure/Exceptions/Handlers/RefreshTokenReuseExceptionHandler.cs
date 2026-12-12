@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Diagnostics;
+using MixxFit.Api.Common.Interfaces;
 
 namespace MixxFit.Api.Infrastructure.Exceptions.Handlers;
 
 public class RefreshTokenReuseExceptionHandler(
     ILogger<RefreshTokenReuseExceptionHandler> logger,
-    IProblemDetailsService problemDetailsService,
-    IConfiguration configuration) : IExceptionHandler
+    IProblemDetailsService problemDetailsService) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -19,17 +19,7 @@ public class RefreshTokenReuseExceptionHandler(
             "Security breach detected! Rotated refresh token reused, all user's sessions have been revoked. User ID: {UserId}, Session ID: {SessionId}, User IP: {UserIp}, TraceID: {TraceId}",
             ex.UserId, ex.SessionId, userIp, traceId);
 
-        // TODO: replace with ICookieProvider.RemoveAuthCookies() once it exists in MixxFit
-        var deleteOptions = new CookieOptions
-        {
-            Path = "/",
-            Domain = configuration["CookieConfig:Domain"],
-            Secure = true,
-            SameSite = SameSiteMode.Lax
-        };
-        httpContext.Response.Cookies.Delete("AccessToken", deleteOptions);
-        httpContext.Response.Cookies.Delete("RefreshToken", deleteOptions);
-        httpContext.Response.Cookies.Delete("Session", deleteOptions);
+        httpContext.RequestServices.GetRequiredService<ICookieProvider>().RemoveAuthCookies();
 
         httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
 
