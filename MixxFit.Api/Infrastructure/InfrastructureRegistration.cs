@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.Json;
 using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Infrastructure.Decorators;
 using MixxFit.Api.Infrastructure.Exceptions.Handlers;
+using MixxFit.Api.Infrastructure.Persistence;
 using MixxFit.Api.Infrastructure.ProblemDetails;
 using UAParser;
 
@@ -11,7 +12,7 @@ namespace MixxFit.Api.Infrastructure;
 
 public static class InfrastructureRegistration
 {
-    public static void AddInfrastructure(this IServiceCollection services)
+    public static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddAuthentication();
         services.AddAuthorization();
@@ -26,6 +27,7 @@ public static class InfrastructureRegistration
         services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddValidatorsFromAssemblyContaining<Program>();
         services.AddSingleton(Parser.GetDefault(new ParserOptions { UseCompiledRegex = true }));
+        services.AddPersistence(configuration);
         //services.AddHandlers();
         //services.AddDecorators();
         services.Configure<JsonOptions>(options =>
