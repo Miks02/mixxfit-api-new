@@ -1,13 +1,14 @@
+using Microsoft.Extensions.Options;
 using MixxFit.Api.Common.Interfaces;
 
 namespace MixxFit.Api.Infrastructure.Security;
 
-public class CookieProvider(IConfiguration configuration, IHttpContextAccessor http) : ICookieProvider
+public class CookieProvider(IOptions<AuthCookieOptions> options, IHttpContextAccessor http) : ICookieProvider
 {
     private HttpContext Context
         => http.HttpContext ?? throw new InvalidOperationException("No active HTTP context.");
 
-    private string? Domain => configuration.GetValue<string?>("CookieConfig:Domain");
+    private string? Domain => string.IsNullOrWhiteSpace(options.Value.Domain) ? null : options.Value.Domain;
 
     public string? GetRefreshToken() => Context.Request.Cookies[AuthCookies.RefreshToken];
 

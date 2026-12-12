@@ -25,6 +25,13 @@ public static class SecurityRegistration
                 $"{RefreshTokenOptions.SectionName}:MobileExpirationInDays must be greater than or equal to ExpirationInDays.")
             .ValidateOnStart();
 
+        services.AddOptions<AuthCookieOptions>()
+            .BindConfiguration(AuthCookieOptions.SectionName)
+            .Validate(o => string.IsNullOrWhiteSpace(o.Domain)
+                           || Uri.CheckHostName(o.Domain.TrimStart('.')) == UriHostNameType.Dns,
+                $"{AuthCookieOptions.SectionName}:Domain must be a host name like '.mixxfit.com' (no scheme, port or path).")
+            .ValidateOnStart();
+
         services.AddIdentity<User, IdentityRole>(options =>
             {
                 options.User.RequireUniqueEmail = true;
