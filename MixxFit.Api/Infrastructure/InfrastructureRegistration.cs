@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.Json;
 using MixxFit.Api.Common.Interfaces;
+using MixxFit.Api.Infrastructure.Decorators;
 using MixxFit.Api.Infrastructure.ProblemDetails;
 using UAParser;
 
@@ -15,6 +16,7 @@ public static class InfrastructureRegistration
         services.AddCustomProblemDetails();
         services.AddSingleton(Parser.GetDefault(new ParserOptions { UseCompiledRegex = true }));
         services.AddHandlers();
+        services.AddDecorators();
         services.Configure<JsonOptions>(options =>
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     }

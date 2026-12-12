@@ -17,5 +17,4 @@ if (app.Environment.IsDevelopment())
 
 app.UseStatusCodePages();
 
-
 app.Run();
