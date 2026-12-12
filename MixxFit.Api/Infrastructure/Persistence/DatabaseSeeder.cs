@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using MixxFit.Api.Common.Results;
 using MixxFit.Api.Domain.Entities.Users;
 using MixxFit.Api.Infrastructure.Security;
 
@@ -45,7 +46,7 @@ public class DatabaseSeeder(
     private async Task SeedUserAsync(
         SeedUserOptions options,
         string role,
-        Func<string, string, string, User> createUser)
+        Func<string, string, string, Result<User>> createUser)
     {
         var email = options.Email.Trim();
         var existingUser = await userManager.FindByEmailAsync(email);
@@ -60,7 +61,12 @@ public class DatabaseSeeder(
             return;
         }
 
-        var user = createUser(options.FirstName, options.LastName, email);
+        var user = createUser(options.FirstName, options.LastName, email) switch
+        {
+            User created => created,
+            Error error => throw new InvalidOperationException(
+                $"Invalid seed data for {role} '{email}': {error.Description}")
+        };
         
         await using var transaction = await context.Database.BeginTransactionAsync();
 

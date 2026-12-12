@@ -1,4 +1,6 @@
+using System.Net.Mail;
 using Microsoft.AspNetCore.Identity;
+using MixxFit.Api.Common.Results;
 using MixxFit.Api.Domain.Entities.Admins;
 using MixxFit.Api.Domain.Entities.Clients;
 using MixxFit.Api.Domain.Entities.Coaches;
@@ -19,34 +21,30 @@ public class User : IdentityUser
     public IReadOnlyCollection<RefreshToken> RefreshTokens => _refreshTokens.AsReadOnly();
 
     private User() {}
-    
 
-    public static User CreateAdmin(string firstName, string lastName, string email)
-    {
-        var user = Create(firstName, lastName, email, emailConfirmed: true);
-        user.Admin = Admin.Create(user);
-        return user;
-    }
 
-    public static User CreateCoach(string firstName, string lastName, string email)
-    {
-        var user = Create(firstName, lastName, email, emailConfirmed: false);
-        user.Coach = Coach.Create(user);
-        return user;
-    }
+    public static Result<User> CreateAdmin(string firstName, string lastName, string email)
+        => Create(firstName, lastName, email, emailConfirmed: true, user => user.Admin = Admin.Create(user));
 
-    public static User CreateClient(string firstName, string lastName, string email)
-    {
-        var user = Create(firstName, lastName, email, emailConfirmed: false);
-        user.Client = Client.Create(user);
-        return user;
-    }
+    public static Result<User> CreateCoach(string firstName, string lastName, string email)
+        => Create(firstName, lastName, email, emailConfirmed: false, user => user.Coach = Coach.Create(user));
 
-    private static User Create(string firstName, string lastName, string email, bool emailConfirmed)
+    public static Result<User> CreateClient(string firstName, string lastName, string email)
+        => Create(firstName, lastName, email, emailConfirmed: false, user => user.Client = Client.Create(user));
+
+    private static Result<User> Create(
+        string firstName,
+        string lastName,
+        string email,
+        bool emailConfirmed,
+        Action<User> attachProfile)
     {
+        if (Validate(firstName, lastName, email) is { } error)
+            return error;
+
         var normalizedEmail = email.Trim();
 
-        return new User
+        var user = new User
         {
             FirstName = firstName.Trim(),
             LastName = lastName.Trim(),
@@ -54,5 +52,36 @@ public class User : IdentityUser
             UserName = normalizedEmail,
             EmailConfirmed = emailConfirmed
         };
+
+        attachProfile(user);
+        return user;
+    }
+
+    private static Error? Validate(string? firstName, string? lastName, string? email)
+    {
+        if (string.IsNullOrWhiteSpace(firstName))
+            return UserError.FirstNameRequired();
+
+        if (firstName.Trim().Length > UserConstants.MaxNameLength)
+            return UserError.FirstNameTooLong();
+
+        if (string.IsNullOrWhiteSpace(lastName))
+            return UserError.LastNameRequired();
+
+        if (lastName.Trim().Length > UserConstants.MaxNameLength)
+            return UserError.LastNameTooLong();
+
+        if (string.IsNullOrWhiteSpace(email))
+            return UserError.EmailRequired();
+
+        var trimmedEmail = email.Trim();
+
+        if (trimmedEmail.Length > UserConstants.MaxEmailLength)
+            return UserError.EmailTooLong();
+
+        if (!MailAddress.TryCreate(trimmedEmail, out var address) || address.Address != trimmedEmail)
+            return UserError.EmailInvalid();
+
+        return null;
     }
 }
