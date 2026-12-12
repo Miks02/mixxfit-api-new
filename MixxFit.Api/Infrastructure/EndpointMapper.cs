@@ -1,4 +1,5 @@
 using MixxFit.Api.Common.Interfaces;
+using MixxFit.Api.Infrastructure.Filters;
 
 namespace MixxFit.Api.Infrastructure;
 
@@ -7,7 +8,8 @@ public static class EndpointMapper
     public static void MapEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/")
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .AddEndpointFilter<ValidationFilter>();
 
         var endpointTypes = typeof(Program).Assembly
             .GetTypes()

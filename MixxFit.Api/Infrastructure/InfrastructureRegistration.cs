@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FluentValidation;
 using Microsoft.AspNetCore.Http.Json;
 using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Infrastructure.Decorators;
@@ -16,6 +17,7 @@ public static class InfrastructureRegistration
         services.AddHttpContextAccessor();
         services.AddOpenApi(); 
         services.AddCustomProblemDetails();
+        services.AddValidatorsFromAssemblyContaining<Program>();
         services.AddSingleton(Parser.GetDefault(new ParserOptions { UseCompiledRegex = true }));
         //services.AddHandlers();
         //services.AddDecorators();
