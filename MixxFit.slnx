@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="MixxFit.Api/MixxFit.Api.csproj" />
+  <Project Path="MixxFit.UnitTests/MixxFit.UnitTests.csproj" />
 </Solution>
