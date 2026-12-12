@@ -14,7 +14,7 @@ public static class InfrastructureRegistration
         services.AddOpenApi(); 
         services.AddCustomProblemDetails();
         services.AddSingleton(Parser.GetDefault(new ParserOptions { UseCompiledRegex = true }));
-        
+        services.AddHandlers();
         services.Configure<JsonOptions>(options =>
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     }
