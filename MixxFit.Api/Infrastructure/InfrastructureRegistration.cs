@@ -14,6 +14,7 @@ public static class InfrastructureRegistration
 {
     public static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton(TimeProvider.System);
         services.AddAuthentication();
         services.AddAuthorization();
         services.AddHttpContextAccessor();
