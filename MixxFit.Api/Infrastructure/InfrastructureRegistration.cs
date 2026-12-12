@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.Json;
+using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Infrastructure.ProblemDetails;
 using UAParser;
 
@@ -16,6 +17,14 @@ public static class InfrastructureRegistration
         
         services.Configure<JsonOptions>(options =>
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    }
+
+    private static void AddHandlers(this IServiceCollection services)
+    {
+        services.Scan(scan => scan.FromAssemblyOf<Program>()
+            .AddClasses(classes => classes.AssignableTo(typeof(IHandler<,>)))
+            .AsImplementedInterfaces()
+            .WithScopedLifetime()); 
     }
     
 }
