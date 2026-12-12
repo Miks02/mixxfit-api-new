@@ -11,6 +11,8 @@ builder.Services.AddInfrastructure();
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
+
 app.MapEndpoints();
 
 if (app.Environment.IsDevelopment())

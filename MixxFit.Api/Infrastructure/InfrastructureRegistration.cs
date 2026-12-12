@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Http.Json;
 using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Infrastructure.Decorators;
+using MixxFit.Api.Infrastructure.Exceptions.Handlers;
 using MixxFit.Api.Infrastructure.ProblemDetails;
 using UAParser;
 
@@ -17,6 +18,12 @@ public static class InfrastructureRegistration
         services.AddHttpContextAccessor();
         services.AddOpenApi();
         services.AddCustomProblemDetails();
+        services.AddExceptionHandler<UnauthorizedAccessExceptionHandler>();
+        services.AddExceptionHandler<TokensRevokedExceptionHandler>();
+        services.AddExceptionHandler<RefreshTokenReuseExceptionHandler>();
+        services.AddExceptionHandler<SecurityDbUpdateExceptionHandler>();
+        services.AddExceptionHandler<AmazonS3ExceptionHandler>();
+        services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddValidatorsFromAssemblyContaining<Program>();
         services.AddSingleton(Parser.GetDefault(new ParserOptions { UseCompiledRegex = true }));
         //services.AddHandlers();
