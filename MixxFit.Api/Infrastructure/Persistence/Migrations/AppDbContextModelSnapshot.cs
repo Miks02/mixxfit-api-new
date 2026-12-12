@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212181957_AddRefreshTokens";
+    public override string LastMigrationId => "20261212194137_AddClients,CoachesAndAdmins";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -157,6 +157,36 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId", "LoginProvider", "Name");
 
                 b.ToTable("UserTokens");
+            });
+
+        modelBuilder.Entity("MixxFit.Api.Domain.Entities.Admins.Admin", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasColumnType("text");
+
+                b.HasKey("UserId");
+
+                b.ToTable("Admins");
+            });
+
+        modelBuilder.Entity("MixxFit.Api.Domain.Entities.Clients.Client", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasColumnType("text");
+
+                b.HasKey("UserId");
+
+                b.ToTable("Clients");
+            });
+
+        modelBuilder.Entity("MixxFit.Api.Domain.Entities.Coaches.Coach", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasColumnType("text");
+
+                b.HasKey("UserId");
+
+                b.ToTable("Coaches");
             });
 
         modelBuilder.Entity("MixxFit.Api.Domain.Entities.RefreshTokens.RefreshToken", b =>
@@ -356,6 +386,39 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("MixxFit.Api.Domain.Entities.Admins.Admin", b =>
+            {
+                b.HasOne("MixxFit.Api.Domain.Entities.Users.User", "User")
+                    .WithOne("Admin")
+                    .HasForeignKey("MixxFit.Api.Domain.Entities.Admins.Admin", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("MixxFit.Api.Domain.Entities.Clients.Client", b =>
+            {
+                b.HasOne("MixxFit.Api.Domain.Entities.Users.User", "User")
+                    .WithOne("Client")
+                    .HasForeignKey("MixxFit.Api.Domain.Entities.Clients.Client", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("MixxFit.Api.Domain.Entities.Coaches.Coach", b =>
+            {
+                b.HasOne("MixxFit.Api.Domain.Entities.Users.User", "User")
+                    .WithOne("Coach")
+                    .HasForeignKey("MixxFit.Api.Domain.Entities.Coaches.Coach", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("MixxFit.Api.Domain.Entities.RefreshTokens.RefreshToken", b =>
             {
                 b.HasOne("MixxFit.Api.Domain.Entities.Users.User", "User")
@@ -369,6 +432,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MixxFit.Api.Domain.Entities.Users.User", b =>
             {
+                b.Navigation("Admin");
+
+                b.Navigation("Client");
+
+                b.Navigation("Coach");
+
                 b.Navigation("RefreshTokens");
             });
 #pragma warning restore 612, 618
