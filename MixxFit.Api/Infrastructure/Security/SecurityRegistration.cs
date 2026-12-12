@@ -92,6 +92,7 @@ public static class SecurityRegistration
         });
 
         
-        
+        services.AddScoped<IUserProvider, UserProvider>();
+        services.AddScoped<ICookieProvider, CookieProvider>();
     }
 }
