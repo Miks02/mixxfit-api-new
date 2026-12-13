@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet tool restore
+      - run: dotnet restore MixxFit.slnx
+      - run: dotnet build MixxFit.slnx --no-restore -c Release
+      - run: dotnet ef migrations has-pending-model-changes --project MixxFit.Api --configuration Release --no-build
+      - run: dotnet test --solution MixxFit.slnx --no-build -c Release
