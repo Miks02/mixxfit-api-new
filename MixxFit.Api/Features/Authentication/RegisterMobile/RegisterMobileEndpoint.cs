@@ -1,5 +1,6 @@
 using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Common.Results;
+using MixxFit.Api.Infrastructure.RateLimiting;
 
 namespace MixxFit.Api.Features.Authentication.RegisterMobile;
 
@@ -16,7 +17,9 @@ public class RegisterMobileEndpoint : IEndpoint
                 return result.ToCreated(_ => "/users/me");
             })
             .WithTags("Authentication")
+            .RequireRateLimiting(AuthRateLimiter.PolicyName)
             .AllowAnonymous()
-            .ProducesValidationProblem();
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
     }
 }

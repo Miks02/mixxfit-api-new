@@ -1,5 +1,6 @@
 using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Common.Results;
+using MixxFit.Api.Infrastructure.RateLimiting;
 
 namespace MixxFit.Api.Features.Authentication.LogoutAll;
 
@@ -15,6 +16,8 @@ public class LogoutAllEndpoint : IEndpoint
                 return result.ToNoContent();
             })
             .WithTags("Authentication")
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .RequireRateLimiting(AuthRateLimiter.PolicyName)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
     }
 }
