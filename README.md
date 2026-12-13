@@ -171,6 +171,10 @@ Emails are sent through Resend by `AuthEmailSender`. A failed send is logged and
 
 `Admin`, `Coach` and `Client` are defined once in `UserRoles` and used as policy names.
 
+### Token cleanup
+
+`CleanExpiredTokensJob` is a background service that runs on startup and then every `CleanupIntervalInDays`. It deletes all refresh tokens of sessions that ended (logged out, revoked or expired) more than `RetentionThresholdInDays` ago. A session that is still alive keeps every token, however old, because rotated tokens are needed for reuse detection and the oldest one marks when the session started.
+
 ## Configuration
 
 Every configuration section maps to an options class that is validated **when the application starts**. A missing or invalid value stops startup with a message naming the key, instead of failing on the first request.
