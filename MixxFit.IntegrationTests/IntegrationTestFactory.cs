@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
+using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Domain.Entities.RefreshTokens;
 using MixxFit.Api.Features.Authentication.LoginMobile;
 using MixxFit.Api.Features.Authentication.LoginWeb;
@@ -32,6 +33,9 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
     /// </summary>
     public FakeTimeProvider Time { get; } = new(TestConstants.StartTime);
 
+    /// <summary>Emails "sent" by the app; cleared by <see cref="ResetDatabaseAsync"/>.</summary>
+    public FakeAuthEmailSender Emails { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -54,12 +58,19 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Seed:Admin:FirstName", TestConstants.AdminFirstName);
         builder.UseSetting("Seed:Admin:LastName", TestConstants.AdminLastName);
 
+        builder.UseSetting("Web:ClientUrl", "https://web.test");
+        builder.UseSetting("Resend:ApiToken", "test-resend-token");
+        builder.UseSetting("Resend:EmailSender", "noreply@test.com");
+
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Time);
 
             services.AddSingleton<IStartupFilter, TestRemoteIpStartupFilter>();
+
+            services.RemoveAll<IAuthEmailSender>();
+            services.AddSingleton<IAuthEmailSender>(Emails);
         });
     }
 
@@ -115,6 +126,7 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         var now = Time.GetUtcNow();
         Time.SetUtcNow(new DateTimeOffset(now.Ticks - now.Ticks % TimeSpan.TicksPerMinute, TimeSpan.Zero).AddMinutes(1));
 
+        Emails.Reset();
         await _respawner.ResetAsync(_connection);
 
         await using var scope = Services.CreateAsyncScope();
