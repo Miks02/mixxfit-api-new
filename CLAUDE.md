@@ -54,7 +54,7 @@ The app applies pending migrations and runs seeders on startup (`app.MapSeeders(
 MixxFit.Api/
   Common/        Interfaces (IEndpoint, IHandler, IUserProvider, ICookieProvider, ITokenService, IUserClock), Results
   Domain/        Entities/<Area>/ (entity, <Area>Error, <Area>Constants, enums), IAuditable, ISoftDeletable
-  Features/      Vertical slices: Features/<Area>/<UseCase>/ (not populated yet)
+  Features/      Vertical slices: Features/<Area>/<UseCase>/
   Infrastructure/ Persistence, Security, Exceptions, Filters, Decorators, RateLimiting, ProblemDetails, Utility
 ```
 
@@ -64,7 +64,8 @@ Each use case is a folder `Features/<Area>/<UseCase>/` with `Endpoint`, `Handler
 
 - Endpoint: implements `IEndpoint.MapEndpoint(IEndpointRouteBuilder)`. Discovered by reflection in `Infrastructure/EndpointMapper.cs` and mapped under a root `/` group that applies `RequireAuthorization()`, `ValidationFilter` and `ProblemDetailsFilter`. Every endpoint is authenticated by default: public endpoints (login, register, refresh) must call `.AllowAnonymous()`.
 - Handler: implements `IHandler<TRequest, TResponse>` returning `Task<Result<TResponse>>`. Handlers use `AppDbContext` directly (no repositories) and call domain factories and methods.
-- Handler registration (Scrutor scan) and `LoggingDecorator` are commented out in `InfrastructureRegistration.AddInfrastructure` with a TODO. Uncomment `AddHandlers()` and `AddDecorators()` when adding the first handler.
+- Handlers are registered by a Scrutor scan (`AddHandlers()`) and wrapped by `LoggingDecorator` (`AddDecorators()`) in `InfrastructureRegistration.AddInfrastructure`.
+- Prefer separate slices over one slice with branches. When two variants of a use case differ (e.g. web and mobile login), each gets its own slice with its own request, validator and handler, even if that duplicates some code. Do not merge them behind `if` checks or conditional validation.
 - Authorization policies are named after roles: `UserRoles.Admin`, `UserRoles.Coach`, `UserRoles.Client` (`Domain/Entities/Users/UserRoles.cs`). Use the constants, never string literals.
 
 ### Result pattern
@@ -73,8 +74,8 @@ Each use case is a folder `Features/<Area>/<UseCase>/` with `Endpoint`, `Handler
 
 - Consume with pattern matching: `result switch { User u => ..., Error e => ... }` or `if (result is Error error)`. There is no `IsSuccess` or `Value` member.
 - In generic code add `where T : notnull`, otherwise the switch warns about unhandled `null` (CS8655).
-- Extensions on the union work (both `this Result<T>` and C# 14 `extension<T>(Result<T> r)` blocks). A `ToTypedResult()` extension mapping `Result<T>` to HTTP results is planned, modeled on CodeWithMixx `ResultExtensions`.
-- `Error(Code, Description, ErrorType)`; `ErrorType` drives the HTTP status. Each area has a static catalog `Domain/Entities/<Area>/<Area>Error.cs` (e.g. `UserError.FirstNameRequired()`). Codes are `<Area>.<Reason>`.
+- Extensions on the union work (both `this Result<T>` and C# 14 `extension<T>(Result<T> r)` blocks). `ResultHttpExtensions` maps `Result<T>` to typed HTTP results: `ToOk()`, `ToCreated(location)`, `ToNoContent()`. An `Error` becomes a `ProblemHttpResult` with the status from `ErrorType`, `errorCode` in extensions, and a generic detail for `ErrorType.Failure`.
+- `Error(Code, Description, ErrorType)`; `ErrorType` drives the HTTP status. Each area has a static catalog `Domain/Entities/<Area>/<Area>Error.cs` (e.g. `UserError.FirstNameRequired()`; `AuthError` lives in `Domain/Entities/Auth/` without an entity). Codes are `<Area>.<Reason>`.
 - Expected failures return `Error`. Exceptions are for programmer errors and broken invariants (e.g. `ArgumentException` in `RefreshToken` factories) and for the security exceptions handled in `Infrastructure/Exceptions/Handlers/`.
 
 ### Domain model
@@ -91,7 +92,7 @@ Each use case is a folder `Features/<Area>/<UseCase>/` with `Endpoint`, `Handler
 - The bearer reads the `AccessToken` cookie first (web), otherwise the `Authorization` header (mobile).
 - `ITokenService`: `CreateWebSessionAsync`, `CreateMobileSessionAsync`, `RotateAsync` (single `SaveChanges`; throws `DbUpdateConcurrencyException` when a parallel request rotated the same token, via the Postgres `xmin` row version), `RevokeAllUserTokensAsync`. Returns `AuthTokens` with raw tokens and expirations.
 - `IUserProvider`: current user id, session id (`Guid`), roles, User-Agent, IP. `ICookieProvider`: `GetRefreshToken`, `SetAuthCookies` (access, refresh and non-HttpOnly `Session` cookies together), `RemoveAuthCookies`. Cookie names and the refresh cookie path (`/auth`) are in `AuthCookies`.
-- Planned endpoint design: handlers never touch cookies and return tokens. Web endpoints (`/auth/...`) set cookies and read the refresh token only from the cookie. Mobile endpoints (`/auth/mobile/...`) return tokens in the body and read the refresh token only from the body. No endpoint accepts both sources.
+- Auth endpoints come in separate web and mobile slices (`LoginWeb`, `LoginMobile`, ...). Web slices (`/auth/...`) set cookies through `ICookieProvider` in the handler and read the refresh token only from the cookie; tokens never appear in the web response body. Mobile slices (`/auth/mobile/...`) return tokens in the body and read the refresh token only from the body. No endpoint accepts both sources.
 - Refresh token lifetime depends on the client (`RefreshTokenOptions.GetLifetime(ClientType)`): web is shorter, mobile longer.
 
 ### Configuration
@@ -132,6 +133,6 @@ Every config section has an options class with `const string SectionName`, regis
 
 ## Current state
 
-Done: refresh token entity and persistence, JWT setup, options with startup validation, user and cookie providers, token service, role profiles, seeding, user domain validation, unit tests for `User` and `RefreshToken`.
+Done: refresh token entity and persistence, JWT setup, options with startup validation, user and cookie providers, token service, role profiles, seeding, user domain validation, `ResultHttpExtensions`, `AuthError`, `LoginWeb` and `LoginMobile` slices, unit tests for `User`, `RefreshToken` and `ResultHttpExtensions`.
 
-Not done yet: any `Features/` endpoint or handler, `ToTypedResult`, auth endpoints (login, refresh, logout, logout-all, sessions, register) in web and mobile variants, refresh grace period and reuse handling in the rotate handler, `AuthRateLimiter`, `CleanExpiredTokensJob`, CORS, email, integration tests.
+Not done yet: remaining auth endpoints (refresh, logout, logout-all, sessions, register) in web and mobile variants, refresh grace period and reuse handling in the rotate handler, `AuthRateLimiter`, `CleanExpiredTokensJob`, CORS, email, integration tests.
