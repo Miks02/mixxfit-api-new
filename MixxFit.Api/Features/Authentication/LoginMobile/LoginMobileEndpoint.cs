@@ -20,7 +20,6 @@ public class LoginMobileEndpoint : IEndpoint
             .RequireRateLimiting(AuthRateLimiter.PolicyName)
             .AllowAnonymous()
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
     }
 }

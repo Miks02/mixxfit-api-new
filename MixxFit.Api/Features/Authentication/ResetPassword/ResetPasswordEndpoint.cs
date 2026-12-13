@@ -19,7 +19,6 @@ public class ResetPasswordEndpoint : IEndpoint
             .WithTags("Authentication")
             .RequireRateLimiting(AuthRateLimiter.PolicyName)
             .AllowAnonymous()
-            .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+            .ProducesValidationProblem();
     }
 }

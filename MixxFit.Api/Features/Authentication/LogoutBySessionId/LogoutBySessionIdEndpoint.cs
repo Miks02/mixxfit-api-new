@@ -19,7 +19,6 @@ public class LogoutBySessionIdEndpoint : IEndpoint
             .WithTags("Authentication")
             .RequireRateLimiting(AuthRateLimiter.PolicyName)
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
     }
 }

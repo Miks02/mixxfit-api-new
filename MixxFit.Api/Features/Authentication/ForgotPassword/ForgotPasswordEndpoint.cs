@@ -19,7 +19,6 @@ public class ForgotPasswordEndpoint : IEndpoint
             .WithTags("Authentication")
             .RequireRateLimiting(ForgotPasswordRateLimiter.PolicyName)
             .AllowAnonymous()
-            .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+            .ProducesValidationProblem();
     }
 }
