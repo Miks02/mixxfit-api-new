@@ -45,8 +45,8 @@ public static class AuthTestUtilities
             Error error => throw new InvalidOperationException($"Invalid test client: {error.Code}")
         };
 
-        EnsureSucceeded(await userManager.CreateAsync(user, TestConstants.ClientPassword));
-        EnsureSucceeded(await userManager.AddToRoleAsync(user, UserRoles.Client));
+        (await userManager.CreateAsync(user, TestConstants.ClientPassword)).EnsureSucceeded("Failed to create the test client");
+        (await userManager.AddToRoleAsync(user, UserRoles.Client)).EnsureSucceeded("Failed to assign the Client role to the test client");
 
         return user;
     }
@@ -120,12 +120,6 @@ public static class AuthTestUtilities
             cookie.Expires.Should().BeBefore(DateTimeOffset.UnixEpoch.AddDays(1));
             cookie.Path.Value.Should().Be(path);
         }
-    }
-
-    private static void EnsureSucceeded(IdentityResult result)
-    {
-        if (!result.Succeeded)
-            throw new InvalidOperationException(string.Join(", ", result.Errors.Select(e => e.Description)));
     }
 
     public static async Task<List<RefreshToken>> GetRefreshTokensAsync(this IntegrationTestFactory factory, string userId)

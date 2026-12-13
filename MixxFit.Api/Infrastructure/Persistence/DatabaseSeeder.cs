@@ -24,7 +24,7 @@ public class DatabaseSeeder(
         foreach (var role in UserRoles.All.Except(existingRoles))
         {
             var result = await roleManager.CreateAsync(new IdentityRole(role));
-            EnsureSucceeded(result, $"Failed to create role '{role}'");
+            result.EnsureSucceeded($"Failed to create role '{role}'");
             createdRoles.Add(role);
         }
 
@@ -70,20 +70,11 @@ public class DatabaseSeeder(
         
         await using var transaction = await context.Database.BeginTransactionAsync();
 
-        EnsureSucceeded(await userManager.CreateAsync(user, options.Password), $"Failed to create {role} '{email}'");
-        EnsureSucceeded(await userManager.AddToRoleAsync(user, role), $"Failed to add '{email}' to the '{role}' role");
+        (await userManager.CreateAsync(user, options.Password)).EnsureSucceeded($"Failed to create {role} '{email}'");
+        (await userManager.AddToRoleAsync(user, role)).EnsureSucceeded($"Failed to add '{email}' to the '{role}' role");
 
         await transaction.CommitAsync();
 
         logger.LogInformation("{Role} with email '{Email}' has been created successfully", role, email);
-    }
-
-    private static void EnsureSucceeded(IdentityResult result, string message)
-    {
-        if (result.Succeeded)
-            return;
-
-        var errors = string.Join(", ", result.Errors.Select(e => e.Description));
-        throw new InvalidOperationException($"{message}. Errors: {errors}");
     }
 }
