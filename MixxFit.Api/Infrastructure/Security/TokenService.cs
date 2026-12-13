@@ -97,7 +97,25 @@ public class TokenService(
         }
         catch (DbUpdateException ex)
         {
-            throw new SecurityDbUpdateException(userId, "An error occurred while revoking user tokens in the database.", ex);
+            throw new SecurityDbUpdateException(userId, "An error occurred while revoking refresh tokens in the database.", ex);
+        }
+    }
+
+    public async Task RevokeSessionAsync(string userId, Guid sessionId, CancellationToken ct = default)
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+
+        try
+        {
+            await context.RefreshTokens
+                .Where(rt => rt.UserId == userId && rt.SessionId == sessionId && rt.RevokedAt == null && rt.ExpiresAt > now)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(rt => rt.RevokedAt, now)
+                    .SetProperty(rt => rt.UpdatedAt, now), ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new SecurityDbUpdateException(userId, "An error occurred while revoking refresh token in the database.", ex);
         }
     }
 

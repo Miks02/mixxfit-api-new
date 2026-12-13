@@ -25,4 +25,7 @@ public interface ITokenService
     Task<AuthTokens> RotateAsync(RefreshToken current, CancellationToken ct = default);
 
     Task RevokeAllUserTokensAsync(string userId, CancellationToken ct = default);
+
+    /// <summary>Revokes the active tokens of one session. Does nothing when the session is already revoked or expired.</summary>
+    Task RevokeSessionAsync(string userId, Guid sessionId, CancellationToken ct = default);
 }
