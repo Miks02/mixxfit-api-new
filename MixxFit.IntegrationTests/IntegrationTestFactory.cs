@@ -7,7 +7,9 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.Extensions.Hosting;
 using MixxFit.Api.Common.Interfaces;
+using MixxFit.Api.Infrastructure.BackgroundServices;
 using MixxFit.Api.Domain.Entities.RefreshTokens;
 using MixxFit.Api.Features.Authentication.LoginMobile;
 using MixxFit.Api.Features.Authentication.LoginWeb;
@@ -68,6 +70,10 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
             services.AddSingleton<TimeProvider>(Time);
 
             services.AddSingleton<IStartupFilter, TestRemoteIpStartupFilter>();
+
+            // Tests run the cleanup explicitly; a background run could delete tokens while a test moves the clock.
+            var cleanupJob = services.Single(d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(CleanExpiredTokensJob));
+            services.Remove(cleanupJob);
 
             services.RemoveAll<IAuthEmailSender>();
             services.AddSingleton<IAuthEmailSender>(Emails);
