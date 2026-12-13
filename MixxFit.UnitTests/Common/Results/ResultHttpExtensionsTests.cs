@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -202,6 +203,21 @@ public class ResultHttpExtensionsTests
 
         problem.StatusCode.Should().Be(expectedStatus);
         problem.ProblemDetails.Extensions["errorCode"].Should().Be(ErrorCode);
+    }
+
+    #endregion
+
+    #region Default result
+
+    // default(Result<T>) holds neither a value nor an error; it only appears through programmer error.
+    [Fact]
+    public void AnyExtension_OnDefaultResult_ShouldThrowUnreachable()
+    {
+        Result<Payload> result = default;
+
+        result.Invoking(r => r.ToOk()).Should().Throw<UnreachableException>();
+        result.Invoking(r => r.ToCreated(_ => "/payloads")).Should().Throw<UnreachableException>();
+        result.Invoking(r => r.ToNoContent()).Should().Throw<UnreachableException>();
     }
 
     #endregion

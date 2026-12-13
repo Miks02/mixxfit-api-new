@@ -48,7 +48,7 @@ public static class SecurityRegistration
         .AddJwtBearer();
 
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .Configure<IOptions<JwtOptions>>((bearer, jwtOptions) =>
+            .Configure<IOptions<JwtOptions>, TimeProvider>((bearer, jwtOptions, timeProvider) =>
             {
                 var jwt = jwtOptions.Value;
 
@@ -58,7 +58,14 @@ public static class SecurityRegistration
                     ValidIssuer = jwt.Issuer,
                     ValidAudience = jwt.Audience,
                     ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Token))
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Token)),
+
+                    // The default lifetime check reads the system clock; this keeps JWT validation on TimeProvider.
+                    LifetimeValidator = (notBefore, expires, _, _) =>
+                    {
+                        var now = timeProvider.GetUtcNow().UtcDateTime;
+                        return (notBefore is null || notBefore <= now) && expires > now;
+                    }
                 };
 
                 bearer.Events = new JwtBearerEvents
