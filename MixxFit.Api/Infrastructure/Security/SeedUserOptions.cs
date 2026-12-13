@@ -9,8 +9,7 @@ public abstract class SeedUserOptions
     [Required, EmailAddress]
     public string Email { get; init; } = null!;
 
-    // Matches IdentityOptions.Password.RequiredLength in SecurityRegistration.
-    [Required, MinLength(8)]
+    [Required, MinLength(UserConstants.MinPasswordLength)]
     public string Password { get; init; } = null!;
 
     [Required, MaxLength(UserConstants.MaxNameLength)]

@@ -10,7 +10,8 @@ public static class EndpointMapper
         var group = app.MapGroup("/")
             .RequireAuthorization()
             .AddEndpointFilter<ValidationFilter>()
-            .AddEndpointFilter<ProblemDetailsFilter>();
+            .AddEndpointFilter<ProblemDetailsFilter>()
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         var endpointTypes = typeof(Program).Assembly
             .GetTypes()

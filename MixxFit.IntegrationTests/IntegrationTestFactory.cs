@@ -1,11 +1,15 @@
+using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.Extensions.Hosting;
+using MixxFit.Api.Common.Interfaces;
+using MixxFit.Api.Infrastructure.BackgroundServices;
 using MixxFit.Api.Domain.Entities.RefreshTokens;
 using MixxFit.Api.Features.Authentication.LoginMobile;
 using MixxFit.Api.Features.Authentication.LoginWeb;
@@ -31,6 +35,9 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
     /// </summary>
     public FakeTimeProvider Time { get; } = new(TestConstants.StartTime);
 
+    /// <summary>Emails "sent" by the app; cleared by <see cref="ResetDatabaseAsync"/>.</summary>
+    public FakeAuthEmailSender Emails { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -53,14 +60,48 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Seed:Admin:FirstName", TestConstants.AdminFirstName);
         builder.UseSetting("Seed:Admin:LastName", TestConstants.AdminLastName);
 
+        builder.UseSetting("Web:ClientUrl", "https://web.test");
+        builder.UseSetting("Resend:ApiToken", "test-resend-token");
+        builder.UseSetting("Resend:EmailSender", "noreply@test.com");
+
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Time);
 
-            // Every TestServer request has no remote IP, so all tests would share one rate limit bucket.
-            services.Configure<RateLimiterOptions>(options => options.GlobalLimiter = null);
+            services.AddSingleton<IStartupFilter, TestRemoteIpStartupFilter>();
+
+            // Tests run the cleanup explicitly; a background run could delete tokens while a test moves the clock.
+            var cleanupJob = services.Single(d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(CleanExpiredTokensJob));
+            services.Remove(cleanupJob);
+
+            services.RemoveAll<IAuthEmailSender>();
+            services.AddSingleton<IAuthEmailSender>(Emails);
         });
+    }
+
+    /// <summary>Header that pins the remote IP of a request, for tests of the per-IP rate limiters.</summary>
+    public const string RemoteIpHeader = "X-Test-Remote-Ip";
+
+    /// <summary>
+    /// TestServer requests have no remote IP, so every request would share one rate limit partition and tests
+    /// would start failing with 429. Each request gets a unique IP instead, unless it sets <see cref="RemoteIpHeader"/>.
+    /// </summary>
+    private sealed class TestRemoteIpStartupFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, nextMiddleware) =>
+            {
+                context.Connection.RemoteIpAddress = context.Request.Headers.TryGetValue(RemoteIpHeader, out var ip)
+                    ? IPAddress.Parse(ip.ToString())
+                    : new IPAddress(Guid.NewGuid().ToByteArray());
+
+                return nextMiddleware(context);
+            });
+
+            next(app);
+        };
     }
 
     public async ValueTask InitializeAsync()
@@ -91,6 +132,7 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         var now = Time.GetUtcNow();
         Time.SetUtcNow(new DateTimeOffset(now.Ticks - now.Ticks % TimeSpan.TicksPerMinute, TimeSpan.Zero).AddMinutes(1));
 
+        Emails.Reset();
         await _respawner.ResetAsync(_connection);
 
         await using var scope = Services.CreateAsyncScope();

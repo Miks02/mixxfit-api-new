@@ -1,5 +1,6 @@
 using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Common.Results;
+using MixxFit.Api.Infrastructure.RateLimiting;
 
 namespace MixxFit.Api.Features.Authentication.LoginMobile;
 
@@ -16,9 +17,9 @@ public class LoginMobileEndpoint : IEndpoint
                 return result.ToOk();
             })
             .WithTags("Authentication")
+            .RequireRateLimiting(AuthRateLimiter.PolicyName)
             .AllowAnonymous()
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
     }
 }

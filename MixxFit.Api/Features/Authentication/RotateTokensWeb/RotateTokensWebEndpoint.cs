@@ -1,5 +1,6 @@
 using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Common.Results;
+using MixxFit.Api.Infrastructure.RateLimiting;
 
 namespace MixxFit.Api.Features.Authentication.RotateTokensWeb;
 
@@ -15,6 +16,7 @@ public class RotateTokensWebEndpoint : IEndpoint
                 return result.ToNoContent();
             })
             .WithTags("Authentication")
+            .RequireRateLimiting(AuthRateLimiter.PolicyName)
             .AllowAnonymous()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status409Conflict);
