@@ -20,70 +20,35 @@ The API serves two clients:
 | DI | Scrutor (handler scanning, decorators) |
 | Logging | Serilog (Console, Debug, Seq) |
 | Sessions | UAParser (browser, OS and device of each session) |
+| Email | Resend |
 | Testing | xUnit v3 on Microsoft Testing Platform, AwesomeAssertions, NSubstitute, coverlet |
 | Integration testing | `WebApplicationFactory`, Testcontainers (PostgreSQL), Respawn, `FakeTimeProvider` |
 | CI | GitHub Actions |
 
-## Solution Layout
+## Project Structure
 
-```
-MixxFit/
-├── .github/workflows/CI.yaml   # Build, migration check and all tests on push and PR to main
-├── MixxFit.Api/                # The API
-├── MixxFit.UnitTests/          # Unit tests (domain and mock-free services)
-├── MixxFit.IntegrationTests/   # Integration tests (real HTTP pipeline + PostgreSQL container)
-├── MixxFit.slnx
-├── global.json                 # Opts dotnet test into Microsoft Testing Platform
-└── dotnet-tools.json           # Pins dotnet-ef
-```
+The solution has three projects and a CI workflow:
 
-## Folder Structure (MixxFit.Api)
+| Path | Purpose |
+|---|---|
+| `MixxFit.Api/` | The API, a single project |
+| `MixxFit.UnitTests/` | Unit tests for the domain and services that need no mocks |
+| `MixxFit.IntegrationTests/` | Integration tests against the real HTTP pipeline and a PostgreSQL container |
+| `.github/workflows/` | CI |
+| `global.json`, `dotnet-tools.json` | Microsoft Testing Platform for `dotnet test`, pinned `dotnet-ef` |
 
-```
-MixxFit.Api/
-├── Common/
-│   ├── Interfaces/            # IEndpoint, IHandler, IUserProvider, ICookieProvider, ITokenService, IUserClock, AuthTokens
-│   └── Results/               # Result<T> union, Error, ErrorType, ResultHttpExtensions, IdentityResultExtensions
-│
-├── Domain/                    # No infrastructure dependencies (only ASP.NET Identity's IdentityUser)
-│   ├── Entities/
-│   │   ├── Users/             # User aggregate, UserError, UserRoles, UserConstants
-│   │   ├── Admins/            # Admin profile (1:1 with User)
-│   │   ├── Coaches/           # Coach profile (1:1 with User)
-│   │   ├── Clients/           # Client profile (1:1 with User)
-│   │   ├── RefreshTokens/     # RefreshToken, ClientType, MobilePlatform, RefreshTokenConstants
-│   │   └── Auth/              # AuthError (error catalog without an entity)
-│   ├── IAuditable.cs
-│   └── ISoftDeletable.cs
-│
-├── Features/
-│   └── Authentication/
-│       ├── Common/            # ActiveSessionItem, ActiveSessionsQuery, SessionDevice, SessionDeviceResolver
-│       ├── LoginWeb/          # POST /auth/login
-│       ├── LoginMobile/       # POST /auth/mobile/login
-│       ├── RegisterWeb/       # POST /auth/register
-│       ├── RegisterMobile/    # POST /auth/mobile/register
-│       ├── RotateTokensWeb/   # POST /auth/rotate-tokens
-│       ├── RotateTokensMobile/# POST /auth/mobile/rotate-tokens
-│       ├── Logout/            # POST /auth/logout
-│       ├── LogoutAll/         # POST /auth/logout-all
-│       └── LogoutBySessionId/ # POST /auth/logout-session
-│
-├── Infrastructure/
-│   ├── Decorators/            # LoggingDecorator for every IHandler
-│   ├── Exceptions/            # Security exceptions and IExceptionHandler implementations
-│   ├── Filters/               # ValidationFilter, ProblemDetailsFilter
-│   ├── Persistence/           # AppDbContext, Configurations, Interceptors, Migrations, DatabaseSeeder
-│   ├── ProblemDetails/        # Shape of framework-generated problem responses
-│   ├── RateLimiting/          # Global per-IP token bucket
-│   ├── Security/              # TokenService, UserProvider, CookieProvider, options classes
-│   ├── Utility/               # UserClock (client time zone)
-│   ├── EndpointMapper.cs      # Discovers and maps every IEndpoint
-│   └── InfrastructureRegistration.cs
-│
-├── Program.cs
-└── appsettings*.json
-```
+Inside `MixxFit.Api/` code is grouped by role, not by technical layer:
+
+| Folder | What goes there |
+|---|---|
+| `Common/Interfaces/` | Contracts the features depend on and infrastructure implements: `IEndpoint`, `IHandler`, token, cookie, user, clock and email services |
+| `Common/Results/` | The result pattern: `Result<T>`, `Error`, and extensions that turn results and Identity results into responses or errors |
+| `Domain/Entities/<Area>/` | One folder per area with its entity, error catalog (`<Area>Error`), constants and enums. An area can have only an error catalog, like `Auth/` |
+| `Features/<Area>/<UseCase>/` | One folder per use case (vertical slice), for example `Features/Authentication/LoginWeb/` |
+| `Features/<Area>/Common/` | Types shared by the slices of one area |
+| `Infrastructure/` | Implementations and cross-cutting concerns, one folder each: persistence, security, emails, rate limiting, exception handlers, filters, decorators, problem details |
+
+The test projects mirror these paths, for example `MixxFit.UnitTests/Domain/Entities/Users/UserTests.cs` or `MixxFit.IntegrationTests/Features/Authentication/LoginWebTests.cs`.
 
 ## Vertical Slices
 
@@ -97,7 +62,7 @@ Types shared inside one area go into `Features/<Area>/Common/`.
 
 **Separate slices over branching.** When two variants of a use case differ, for example web and mobile login, each gets its own slice with its own request, validator and handler, even if that duplicates some code. One slice handles both only when the difference is trivial and harmless for the other client (`Logout` always removing auth cookies is a no-op for the mobile app).
 
-**No manual registration.** `EndpointMapper` finds every `IEndpoint` by reflection and maps it under a root group that applies `ValidationFilter`, `ProblemDetailsFilter` and `RequireAuthorization()`. Endpoints are authenticated by default, and public ones (login, token rotation) opt out with `.AllowAnonymous()`. Handlers are registered through a Scrutor scan and wrapped by `LoggingDecorator`, so individual handlers do not log their own start, success or failure.
+**No manual registration.** `EndpointMapper` finds every `IEndpoint` by reflection and maps it under a root group that applies `ValidationFilter`, `ProblemDetailsFilter` and `RequireAuthorization()`. Endpoints are authenticated by default, and public ones (login, register, token rotation, password reset) opt out with `.AllowAnonymous()`. Handlers are registered through a Scrutor scan and wrapped by `LoggingDecorator`, so individual handlers do not log their own start, success or failure.
 
 ## Result Pattern / Error Handling
 
@@ -133,6 +98,7 @@ return result.ToOk();          // 200 or ProblemDetails
 ```
 
   An `Error` becomes `ProblemDetails` with the status from its `ErrorType` and an `errorCode` extension. For `ErrorType.Failure` the description is replaced by a generic message so internal details never reach the client. Operations without data return the `Updated` or `Deleted` marker records.
+- `IdentityResultExtensions` bridges ASP.NET Identity: `ToError(email)` maps a failed `IdentityResult` caused by client input (duplicate email, invalid token, password rules) to an `AuthError`, and `EnsureSucceeded(message)` throws for operations the client cannot make fail, such as role assignment and seeding.
 - Exceptions are reserved for broken invariants (for example `ArgumentException` from `RefreshToken` factories), infrastructure failures, and security events such as refresh token reuse, which have dedicated `IExceptionHandler` implementations.
 
 ## Domain Model
@@ -152,10 +118,13 @@ JWT access tokens with persisted, rotating refresh tokens and **multiple concurr
 |---|---|---|---|
 | `POST /auth/login` | web | anonymous | `200` user, roles and active sessions; sets auth cookies |
 | `POST /auth/mobile/login` | mobile | anonymous | `200` user, roles, active sessions and both tokens (device name and platform required) |
-| `POST /auth/register` | web | anonymous | `201` (`Location: /users/me`) with the same body as web login; creates a `Client` and signs in with auth cookies |
-| `POST /auth/mobile/register` | mobile | anonymous | `201` (`Location: /users/me`) with the same body as mobile login; creates a `Client` and signs in (device name and platform required) |
+| `POST /auth/register` | web | anonymous | `201` (`Location: /auth/me`) with the same body as web login; creates a `Client` and signs in with auth cookies |
+| `POST /auth/mobile/register` | mobile | anonymous | `201` (`Location: /auth/me`) with the same body as mobile login; creates a `Client` and signs in (device name and platform required) |
+| `GET /auth/me` | both | access token | `200` user, roles and active sessions, the login response without tokens |
 | `POST /auth/rotate-tokens` | web | anonymous, refresh token from cookie | `204`; sets new auth cookies |
 | `POST /auth/mobile/rotate-tokens` | mobile | anonymous, refresh token in body | `200` new token pair |
+| `POST /auth/forgot-password` | both | anonymous, 1 request per minute per IP | `204` always; emails a reset link when the account exists |
+| `POST /auth/reset-password` | both | anonymous, token from the email | `204`; sets the new password, clears lockout, revokes every session, removes auth cookies, emails a confirmation |
 | `POST /auth/logout` | both | access token | `204`; revokes the current session (from the `sid` claim) and removes auth cookies |
 | `POST /auth/logout-all` | both | access token | `204`; revokes every session of the user and removes auth cookies |
 | `POST /auth/logout-session` | both | access token | `204`; revokes one session of the current user by id, also when nothing matched |
@@ -168,6 +137,8 @@ JWT access tokens with persisted, rotating refresh tokens and **multiple concurr
 | `Auth.MissingToken` | 401 | web rotation without a refresh cookie |
 | `Auth.ExpiredToken` | 401 | refresh token unknown, expired, logged out or issued for the other client type |
 | `Auth.TokenAlreadyRotated` | 409 | a parallel request has just rotated the same token: the client retries its original request |
+| `User.NotFound` | 404 | `GET /auth/me` for a user deleted while the access token is still valid |
+| `Auth.InvalidPasswordResetToken` | 400 | reset token wrong, already used, superseded or expired, or unknown user id |
 | `Auth.SecurityBreach` | 401 | an already rotated token is reused after the grace period: every session of the user is revoked |
 
 ### Tokens and sessions
@@ -184,6 +155,18 @@ JWT access tokens with persisted, rotating refresh tokens and **multiple concurr
 - Rotation is a single `SaveChanges` guarded by PostgreSQL `xmin` optimistic concurrency, so two parallel requests cannot both rotate the same token. The loser gets `409 Auth.TokenAlreadyRotated` and the web cookies set by the winner stay untouched.
 - A rotated token presented again within `ReuseGracePeriodInSeconds` (for example two browser tabs refreshing at once) also gets `409`. After the grace period it counts as theft: every session of the user is revoked and the response is `401 Auth.SecurityBreach`.
 
+### Registration
+
+Public sign-up always creates a `Client` (coaches are not self-registered) and signs the user in, like login, so the response has the same shape as the login response of that client. User, role and first session are written in one transaction. The email is trimmed and compared case-insensitively; a duplicate, including two sign-ups racing for the same address, returns `Auth.EmailAlreadyInUse`. The email starts unconfirmed.
+
+### Password reset
+
+1. `POST /auth/forgot-password` always answers `204`, so it never reveals whether an account exists. For an existing account it emails a link to `Web:ClientUrl/reset-password?token=...&userId=...`. Mobile users reset on the same web page.
+2. `POST /auth/reset-password` takes the user id and token from the link and the new password. The token is single-use and expires after `DataProtectionTokenProviderOptions.TokenLifespan` (1 hour). A wrong, used or expired token and an unknown user id all return the same `Auth.InvalidPasswordResetToken`.
+3. On success the lockout is cleared, every session of the user is revoked, auth cookies are removed and a "password changed" email is sent.
+
+Emails are sent through Resend by `AuthEmailSender`. A failed send is logged and never returned to the client, so a provider outage cannot reveal which accounts exist.
+
 ### Roles
 
 `Admin`, `Coach` and `Client` are defined once in `UserRoles` and used as policy names.
@@ -197,6 +180,8 @@ Every configuration section maps to an options class that is validated **when th
 | `JwtConfig` | `JwtOptions` | signing key of at least 32 characters, issuer, audience, access token lifetime |
 | `RefreshConfig` | `RefreshTokenOptions` | web and mobile lifetimes (mobile not shorter than web), cleanup settings, reuse grace period of 5 to 60 seconds |
 | `CookieConfig` | `AuthCookieOptions` | optional cookie domain, host name only |
+| `Resend` | `ResendOptions` | API token, sender address |
+| `Web` | `WebClientOptions` | absolute URL of the web app (links in emails) |
 | `Seed:Admin` | `AdminSeedOptions` | email, password, first and last name |
 | `Seed:Coach`, `Seed:Client` | `CoachSeedOptions`, `ClientSeedOptions` | same rules, Development only |
 
@@ -215,19 +200,19 @@ Every configuration section maps to an options class that is validated **when th
 - **Errors:** every error response is RFC 7807 `ProblemDetails` with an `errorCode` extension and `type = urn:mixxfit-api:error:<code>`. Framework errors get `General.*` codes (`General.NotFound`, `General.TooManyRequests`, ...), domain errors use their catalog codes.
 - **Validation errors:** `ValidationFilter` runs the FluentValidation validator for every endpoint argument before the handler and returns `400` with field-level messages.
 - **Logging:** Serilog request logging enriched with the user id, `LoggingDecorator` for handlers, and `ProblemDetailsFilter` logs each problem response with its error code.
-- **Rate limiting:** a global per-IP token bucket returns `429` as `ProblemDetails`.
+- **Rate limiting:** a global per-IP token bucket, plus `AuthRateLimiter` on the auth endpoints that sign in, rotate or revoke (5 requests per minute per IP, one shared budget; `GET /auth/me` is exempt) and `ForgotPasswordLimiter` on forgot-password (1 per minute per IP). Both return `429` as `ProblemDetails` with `General.TooManyRequests`.
 
 ## Validation
 
 Validation runs in two layers:
-1. **FluentValidation** on the request, before the handler runs.
+1. **FluentValidation** on the request, before the handler runs. Rules that call methods on a value (for example `Trim()`) use `Cascade(CascadeMode.Stop)`, because a `required` JSON property can still arrive as `null`. Shared limits come from the `<Area>Constants` classes, so validators, entities, Identity options and EF configuration use the same numbers.
 2. **Domain validation** inside entities (for example `User` names and email, `RefreshToken` invariants). The domain protects its own rules no matter who calls it: a handler, the seeder or a background job.
 
 ## Getting Started
 
 Requirements: .NET 11 SDK, PostgreSQL, and Docker for the integration tests.
 
-1. Fill in `MixxFit.Api/appsettings.Development.json`: `ConnectionStrings:DefaultConnection`, `JwtConfig`, `RefreshConfig`, `CookieConfig` and `Seed`.
+1. Fill in `MixxFit.Api/appsettings.Development.json`: `ConnectionStrings:DefaultConnection`, `JwtConfig`, `RefreshConfig`, `CookieConfig`, `Seed`, `Resend` and `Web`.
 2. Run from the repository root:
 
 ```
@@ -264,9 +249,10 @@ The domain (`User`, `RefreshToken`), the result pattern (`Result<T>`, `Error`, `
 
 Every auth endpoint is tested through the real HTTP pipeline against a real PostgreSQL database: success paths, cookies and their attributes, stored token hashes, JWT claims, lockout, validation and malformed bodies, isolation between users, token expiry boundaries, the reuse grace period, reuse detection and parallel rotation.
 
-- **`IntegrationTestFactory`** (`WebApplicationFactory<Program>`) starts a `postgres:17` Testcontainer, provides every required setting, and disables the global rate limiter. Each test class gets its own factory through `IClassFixture`, so classes run in parallel on separate databases.
+- **`IntegrationTestFactory`** (`WebApplicationFactory<Program>`) starts a `postgres:17` Testcontainer, provides every required setting, and gives every request its own remote IP so the per-IP rate limiters do not interfere between tests. Each test class gets its own factory through `IClassFixture`, so classes run in parallel on separate databases.
 - **Clean state:** each test calls `ResetDatabaseAsync()`, which empties all tables with Respawn and seeds the roles and the admin again.
-- **Controlled time:** `factory.Time` is a `FakeTimeProvider` that replaces `TimeProvider` across the app (handlers, `TokenService`, `AuditInterceptor`, JWT validation). It stands still and moves only through `Advance` or `SetUtcNow`, so tests like "the access token is rejected exactly at expiry" are deterministic. Identity lockout uses the system clock, so lockout expiry is not testable this way.
+- **Controlled time:** `factory.Time` is a `FakeTimeProvider` that replaces `TimeProvider` across the app (handlers, `TokenService`, `AuditInterceptor`, JWT validation). It stands still and moves only through `Advance` or `SetUtcNow`, so tests like "the access token is rejected exactly at expiry" are deterministic. Identity lockout and password reset tokens use the system clock, so their expiry is not testable this way.
+- **Emails:** `factory.Emails` replaces the Resend sender and records every email, so a test can read the reset token from the "inbox" and run the whole forgot, reset and login flow; it can also simulate a provider outage.
 - **Helpers:** `CreateWebClientAsync` and `CreateMobileClientAsync` log in through the real endpoints and return a ready client; `AuthTestUtilities` reads users and tokens from the database and checks cookie deletion and access token claims.
 
 ## Continuous Integration
