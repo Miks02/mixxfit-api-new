@@ -13,6 +13,8 @@ public class User : IdentityUser
     public string? FirstName { get; private set; }
     public string? LastName { get; private set; }
 
+    public DateTime? LastLogin { get; private set; }
+    
     public Admin? Admin { get; private set; }
     public Coach? Coach { get; private set; }
     public Client? Client { get; private set; }
@@ -31,6 +33,8 @@ public class User : IdentityUser
 
     public static Result<User> CreateClient(string firstName, string lastName, string email)
         => Create(firstName, lastName, email, emailConfirmed: false, user => user.Client = Client.Create(user));
+    
+    public void UpdateLastLogin(DateTime utcNow) => LastLogin = utcNow;
 
     private static Result<User> Create(
         string firstName,
