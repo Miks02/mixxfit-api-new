@@ -1,12 +1,16 @@
 using System.Net.Http.Json;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MixxFit.Api.Common.Results;
 using MixxFit.Api.Domain.Entities.RefreshTokens;
 using MixxFit.Api.Domain.Entities.Users;
+using MixxFit.Api.Features.Authentication.Common;
 using MixxFit.Api.Infrastructure.Persistence;
+using MixxFit.Api.Infrastructure.Security;
 using MixxFit.IntegrationTests.Common;
 
 namespace MixxFit.IntegrationTests.Features.Authentication;
@@ -24,6 +28,62 @@ public static class AuthTestUtilities
         return await context.Users
             .AsNoTracking()
             .SingleAsync(u => u.NormalizedEmail == email.ToUpperInvariant());
+    }
+
+    /// <summary>Creates a second user (role Client) for tests that must not touch other users' data.</summary>
+    public static async Task<User> CreateClientUserAsync(this IntegrationTestFactory factory)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+
+        var user = User.CreateClient(TestConstants.ClientFirstName, TestConstants.ClientLastName, TestConstants.ClientEmail) switch
+        {
+            User created => created,
+            Error error => throw new InvalidOperationException($"Invalid test client: {error.Code}")
+        };
+
+        EnsureSucceeded(await userManager.CreateAsync(user, TestConstants.ClientPassword));
+        EnsureSucceeded(await userManager.AddToRoleAsync(user, UserRoles.Client));
+
+        return user;
+    }
+
+    public static async Task<List<RefreshToken>> GetSessionTokensAsync(this IntegrationTestFactory factory, Guid sessionId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        return await context.RefreshTokens
+            .AsNoTracking()
+            .Where(rt => rt.SessionId == sessionId)
+            .ToListAsync();
+    }
+
+    public static Guid CurrentSessionId(this IReadOnlyList<ActiveSessionItem> sessions)
+        => sessions.Single(s => s.IsCurrentSession).SessionId;
+
+    /// <summary>Asserts that the response deletes all three auth cookies with the paths they were set with.</summary>
+    public static void ShouldRemoveAuthCookies(this HttpResponseMessage response)
+    {
+        foreach (var (name, path) in new[]
+                 {
+                     (AuthCookies.AccessToken, "/"),
+                     (AuthCookies.RefreshToken, AuthCookies.RefreshTokenPath),
+                     (AuthCookies.Session, "/")
+                 })
+        {
+            var cookie = response.GetCookie(name);
+            cookie.Should().NotBeNull($"cookie '{name}' should be deleted");
+            cookie!.Value.Value.Should().BeEmpty();
+            cookie.Expires.Should().BeBefore(DateTimeOffset.UnixEpoch.AddDays(1));
+            cookie.Path.Value.Should().Be(path);
+        }
+    }
+
+    private static void EnsureSucceeded(IdentityResult result)
+    {
+        if (!result.Succeeded)
+            throw new InvalidOperationException(string.Join(", ", result.Errors.Select(e => e.Description)));
     }
 
     public static async Task<List<RefreshToken>> GetRefreshTokensAsync(this IntegrationTestFactory factory, string userId)

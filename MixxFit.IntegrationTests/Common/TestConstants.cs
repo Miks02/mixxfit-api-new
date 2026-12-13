@@ -7,6 +7,11 @@ public static class TestConstants
     public const string AdminFirstName = "Admin";
     public const string AdminLastName = "Test";
 
+    public const string ClientEmail = "client@test.com";
+    public const string ClientPassword = "ClientPassword123";
+    public const string ClientFirstName = "Client";
+    public const string ClientLastName = "Test";
+
     public const string MobileDeviceName = "Test Device";
 
     // Far in the future on purpose: HttpClient's CookieContainer checks cookie expiry against the real clock

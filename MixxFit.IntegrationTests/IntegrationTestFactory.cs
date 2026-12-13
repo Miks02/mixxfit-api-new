@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using MixxFit.Api.Domain.Entities.RefreshTokens;
 using MixxFit.Api.Features.Authentication.LoginMobile;
+using MixxFit.Api.Features.Authentication.LoginWeb;
 using MixxFit.Api.Infrastructure.Persistence;
 using MixxFit.IntegrationTests.Common;
 using Npgsql;
@@ -100,14 +101,16 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
     });
 
     /// <summary>Logs in through <c>/auth/login</c>; the returned client carries the auth cookies.</summary>
-    public async Task<HttpClient> CreateWebClientAsync(string email, string password)
+    public async Task<(HttpClient Client, LoginWebResponse Login)> CreateWebClientAsync(string email, string password)
     {
         var client = CreateHttpsClient();
 
         var response = await client.PostAsJsonAsync("/auth/login", new { email, password }, HttpResponseExtensions.JsonOptions);
         response.EnsureSuccessStatusCode();
 
-        return client;
+        var login = (await response.Content.ReadFromJsonAsync<LoginWebResponse>(HttpResponseExtensions.JsonOptions))!;
+
+        return (client, login);
     }
 
     /// <summary>Logs in through <c>/auth/mobile/login</c>; the returned client sends the access token as a bearer header.</summary>
@@ -129,7 +132,7 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         return (client, login);
     }
 
-    public Task<HttpClient> CreateAdminWebClientAsync()
+    public Task<(HttpClient Client, LoginWebResponse Login)> CreateAdminWebClientAsync()
         => CreateWebClientAsync(TestConstants.AdminEmail, TestConstants.AdminPassword);
 
     public Task<(HttpClient Client, LoginMobileResponse Login)> CreateAdminMobileClientAsync()
