@@ -81,7 +81,7 @@ public class RegisterMobileTests(IntegrationTestFactory factory) : IClassFixture
         var result = await response.ToEndpointResponse<RegisterMobileResponse>();
 
         result.Response.StatusCode.Should().Be(HttpStatusCode.Created);
-        response.Headers.Location!.OriginalString.Should().Be("/users/me");
+        response.Headers.Location!.OriginalString.Should().Be("/auth/me");
         result.Data!.FirstName.Should().Be(FirstName);
         result.Data.LastName.Should().Be(LastName);
         result.Data.Email.Should().Be(Email);

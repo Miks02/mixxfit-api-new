@@ -71,7 +71,7 @@ public class RegisterWebTests(IntegrationTestFactory factory) : IClassFixture<In
         var result = await response.ToEndpointResponse<RegisterWebResponse>();
 
         result.Response.StatusCode.Should().Be(HttpStatusCode.Created);
-        response.Headers.Location!.OriginalString.Should().Be("/users/me");
+        response.Headers.Location!.OriginalString.Should().Be("/auth/me");
         result.Data!.FirstName.Should().Be(FirstName);
         result.Data.LastName.Should().Be(LastName);
         result.Data.Email.Should().Be(Email);

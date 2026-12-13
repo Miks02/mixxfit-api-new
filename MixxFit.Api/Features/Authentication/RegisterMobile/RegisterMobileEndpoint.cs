@@ -14,7 +14,7 @@ public class RegisterMobileEndpoint : IEndpoint
                 CancellationToken ct) =>
             {
                 var result = await handler.HandleAsync(request, ct);
-                return result.ToCreated(_ => "/users/me");
+                return result.ToCreated(_ => "/auth/me");
             })
             .WithTags("Authentication")
             .RequireRateLimiting(AuthRateLimiter.PolicyName)
