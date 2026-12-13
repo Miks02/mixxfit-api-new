@@ -19,8 +19,8 @@ public static class AuthError
     public static Error CannotChangeEmailToSameEmail(string identifier)
         => new("Auth.CannotChangeEmailToSameEmail", $"Cannot change email to the same email for user '{identifier}'", ErrorType.Validation);
 
-    public static Error EmailAlreadyInUse(string identifier, string email)
-        => new("Auth.EmailAlreadyInUse", $"Email '{email}' is already in use for user '{identifier}'", ErrorType.Validation);
+    public static Error EmailAlreadyInUse(string email)
+        => new("Auth.EmailAlreadyInUse", $"Email '{email}' is already in use", ErrorType.Validation);
 
     public static Error InvalidCurrentPassword(string message = "Entered password does not match the current password")
         => new("Auth.InvalidCurrentPassword", message, ErrorType.Validation);
