@@ -17,6 +17,7 @@ public class IdentityResultExtensionsTests
     {
         { nameof(IdentityErrorDescriber.DuplicateEmail), "Auth.EmailAlreadyInUse" },
         { nameof(IdentityErrorDescriber.DuplicateUserName), "Auth.EmailAlreadyInUse" },
+        { nameof(IdentityErrorDescriber.InvalidToken), "Auth.InvalidPasswordResetToken" },
         { nameof(IdentityErrorDescriber.PasswordTooShort), "Auth.PasswordTooShort" },
         { nameof(IdentityErrorDescriber.PasswordRequiresDigit), "Auth.PasswordRequiresDigit" },
         { nameof(IdentityErrorDescriber.PasswordRequiresUpper), "Auth.PasswordRequiresUpper" },
@@ -27,6 +28,7 @@ public class IdentityResultExtensionsTests
     {
         nameof(IdentityErrorDescriber.DuplicateEmail) => Describer.DuplicateEmail(Email),
         nameof(IdentityErrorDescriber.DuplicateUserName) => Describer.DuplicateUserName(Email),
+        nameof(IdentityErrorDescriber.InvalidToken) => Describer.InvalidToken(),
         nameof(IdentityErrorDescriber.PasswordTooShort) => Describer.PasswordTooShort(8),
         nameof(IdentityErrorDescriber.PasswordRequiresDigit) => Describer.PasswordRequiresDigit(),
         nameof(IdentityErrorDescriber.PasswordRequiresUpper) => Describer.PasswordRequiresUpper(),

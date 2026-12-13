@@ -22,6 +22,9 @@ public static class IdentityResultExtensions
             || codes.Contains(nameof(IdentityErrorDescriber.DuplicateUserName)))
             return AuthError.EmailAlreadyInUse(email);
 
+        if (codes.Contains(nameof(IdentityErrorDescriber.InvalidToken)))
+            return AuthError.InvalidPasswordResetToken();
+
         if (codes.Contains(nameof(IdentityErrorDescriber.PasswordTooShort)))
             return AuthError.PasswordTooShort();
 
