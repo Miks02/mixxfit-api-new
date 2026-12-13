@@ -19,6 +19,10 @@ public sealed class RefreshTokenOptions
 
     [Range(1, 30)]
     public int CleanupIntervalInDays { get; init; }
+    
+    /// <summary>How long after a rotation the old token is answered with TokenAlreadyRotated instead of being treated as reuse.</summary>
+    [Range(5, 60)]
+    public int ReuseGracePeriodInSeconds { get; init; }
 
     public TimeSpan GetLifetime(ClientType clientType) => clientType switch
     {

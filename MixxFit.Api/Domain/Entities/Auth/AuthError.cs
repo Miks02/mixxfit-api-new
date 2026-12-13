@@ -46,6 +46,9 @@ public static class AuthError
     public static Error MissingToken(string message = "Refresh token is missing")
         => new("Auth.MissingToken", message, ErrorType.Unauthorized);
 
+    public static Error TokenAlreadyRotated(string message = "Refresh token has already been rotated by a parallel request. Retry the original request")
+        => new("Auth.TokenAlreadyRotated", message, ErrorType.Conflict);
+
     public static Error InvalidPasswordResetToken(string message = "Invalid password reset token")
         => new("Auth.InvalidPasswordResetToken", message, ErrorType.Validation);
 
