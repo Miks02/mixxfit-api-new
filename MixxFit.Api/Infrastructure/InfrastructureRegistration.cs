@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Http.Json;
 using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Infrastructure.Decorators;
+using MixxFit.Api.Infrastructure.Emails;
 using MixxFit.Api.Infrastructure.Exceptions.Handlers;
 using MixxFit.Api.Infrastructure.Persistence;
 using MixxFit.Api.Infrastructure.ProblemDetails;
@@ -25,6 +26,8 @@ public static class InfrastructureRegistration
         services.AddCustomProblemDetails();
         services.AddGlobalRateLimiter();
         services.AddAuthRateLimiter();
+        services.AddForgotPasswordRateLimiter();
+        services.AddEmailServices();
         services.AddExceptionHandler<UnauthorizedAccessExceptionHandler>();
         services.AddExceptionHandler<TokensRevokedExceptionHandler>();
         services.AddExceptionHandler<RefreshTokenReuseExceptionHandler>();
