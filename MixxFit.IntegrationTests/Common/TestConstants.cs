@@ -8,4 +8,8 @@ public static class TestConstants
     public const string AdminLastName = "Test";
 
     public const string MobileDeviceName = "Test Device";
+
+    // Far in the future on purpose: HttpClient's CookieContainer checks cookie expiry against the real clock
+    // and drops cookies that look expired, so fake time must never be behind it.
+    public static readonly DateTimeOffset StartTime = new(2100, 1, 1, 12, 0, 0, TimeSpan.Zero);
 }

@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using MixxFit.Api.Domain.Entities.RefreshTokens;
 using MixxFit.Api.Features.Authentication.LoginMobile;
 using MixxFit.Api.Infrastructure.Persistence;
@@ -20,6 +22,13 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
 
     private Respawner _respawner = null!;
     private NpgsqlConnection _connection = null!;
+
+    /// <summary>
+    /// The application clock. It starts at <see cref="TestConstants.StartTime"/>, stands still and moves only through
+    /// <c>Time.Advance(...)</c>. It cannot go back, so it is not reset between tests: compute expectations from
+    /// <c>Time.GetUtcNow()</c>, never from fixed dates.
+    /// </summary>
+    public FakeTimeProvider Time { get; } = new(TestConstants.StartTime);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -45,6 +54,9 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
 
         builder.ConfigureTestServices(services =>
         {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Time);
+
             // Every TestServer request has no remote IP, so all tests would share one rate limit bucket.
             services.Configure<RateLimiterOptions>(options => options.GlobalLimiter = null);
         });
