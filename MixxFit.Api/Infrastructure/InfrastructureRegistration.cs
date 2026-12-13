@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using FluentValidation;
 using Microsoft.AspNetCore.Http.Json;
 using MixxFit.Api.Common.Interfaces;
+using MixxFit.Api.Infrastructure.Decorators;
 using MixxFit.Api.Infrastructure.Exceptions.Handlers;
 using MixxFit.Api.Infrastructure.Persistence;
 using MixxFit.Api.Infrastructure.ProblemDetails;
@@ -32,10 +33,8 @@ public static class InfrastructureRegistration
         services.AddValidatorsFromAssemblyContaining<Program>();
         services.AddSingleton(Parser.GetDefault(new ParserOptions { UseCompiledRegex = true }));
         services.AddPersistence(configuration, environment);
-        
-        // TODO: Uncomment these lines once the first handler is implemented
-        //services.AddHandlers();
-        //services.AddDecorators();
+        services.AddHandlers();
+        services.AddDecorators();
         services.Configure<JsonOptions>(options =>
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     }
