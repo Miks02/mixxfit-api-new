@@ -8,6 +8,7 @@ MixxFit API: ASP.NET Core (.NET 11, C# preview features such as `union`) minimal
 
 - `MixxFit.Api/`: the API (single project, no class libraries).
 - `MixxFit.UnitTests/`: unit tests (xUnit v3 on Microsoft Testing Platform).
+- `MixxFit.IntegrationTests/`: integration tests against the real HTTP pipeline and a Postgres Testcontainer (needs Docker).
 - `MixxFit.slnx`: solution. `global.json` opts `dotnet test` into Microsoft Testing Platform. `dotnet-tools.json` pins `dotnet-ef`.
 
 ## Commands
@@ -22,6 +23,7 @@ dotnet test --project MixxFit.UnitTests
 dotnet test --project MixxFit.UnitTests --coverlet
 dotnet test --project MixxFit.UnitTests --filter-class "MixxFit.UnitTests.Domain.Entities.Users.UserTests"
 dotnet test --project MixxFit.UnitTests --filter-method "*Rotate_*"
+dotnet test --project MixxFit.IntegrationTests
 ```
 
 `dotnet test` needs `--project` (MTP mode); the old `--filter "FullyQualifiedName~..."` syntax is not the primary filter here. Coverage reports go to `TestResults/` (gitignored).
@@ -122,17 +124,19 @@ Every config section has an options class with `const string SectionName`, regis
 
 ## Testing
 
-- Unit tests cover the domain and services with few dependencies and no database or HTTP. Anything needing the database or the HTTP pipeline (handlers, endpoints, EF behavior such as `xmin` concurrency or `ExecuteUpdate`, seeders) belongs in a future integration test project. Do not fake EF to unit test database behavior.
+- Unit tests cover the domain and services with few dependencies and no database or HTTP. Anything needing the database or the HTTP pipeline (handlers, endpoints, EF behavior such as `xmin` concurrency or `ExecuteUpdate`, seeders) belongs in `MixxFit.IntegrationTests`. Do not fake EF to unit test database behavior.
 - Stack: xUnit v3, AwesomeAssertions, NSubstitute, `Microsoft.EntityFrameworkCore.InMemory`, `MockQueryable.Core`. `Xunit` is a global using.
 - Layout mirrors the API (`MixxFit.UnitTests/Domain/Entities/Users/UserTests.cs`). One class per SUT named `<Type>Tests`. Test names: `Method_Condition_ShouldResult`.
 - Use fixed UTC dates (`DateTimeKind.Utc`), never the real clock. Pass `TestContext.Current.CancellationToken` to async calls.
 - Cover edge cases deliberately: null, empty, whitespace, exactly at a limit, one over the limit, time boundaries (one tick before, exactly at, after).
 - `Result<T>` is a wrapper: `result.Should().BeOfType<Error>()` fails. Unwrap with pattern matching (see `CreateValid` / `CreateInvalid` helpers in `UserTests`).
 - Do not write tests that lock in a bug. Report the bug instead.
+- Integration tests: `IntegrationTestFactory` (`WebApplicationFactory<Program>`, environment `Testing`) starts one `postgres:17` container, sets every required config key with `UseSetting`, and disables the global rate limiter (TestServer requests have no remote IP). Test classes use `[Collection(IntegrationTestCollection.Name)]`, so they share the container and run sequentially; call `factory.ResetDatabaseAsync()` in `InitializeAsync` (Respawn empties all tables, then roles and the admin are seeded again). A new config key must also be set in the factory, or startup validation fails.
+- Integration helpers: `CreateHttpsClient()` (cookies, HTTPS because auth cookies are `Secure`), `CreateWebClientAsync` / `CreateAdminWebClientAsync` (log in through `/auth/login`), `CreateMobileClientAsync` / `CreateAdminMobileClientAsync` (log in through `/auth/mobile/login`, bearer header), `ToEndpointResponse()` and `GetCookie()` in `Common/HttpResponseExtensions`.
 - Commit types in history: `feat`, `refactor`, `tests`, `chore`, written as `type(scope): Description`.
 
 ## Current state
 
-Done: refresh token entity and persistence, JWT setup, options with startup validation, user and cookie providers, token service, role profiles, seeding, user domain validation, `ResultHttpExtensions`, `AuthError`, `LoginWeb`, `LoginMobile`, `Logout`, `LogoutAll` and `LogoutBySessionId` slices (all three serve both clients: `Logout` revokes the session from the `sid` claim, `LogoutAll` revokes all user tokens, both always remove auth cookies, which is harmless on mobile; `LogoutBySessionId` revokes a session of the current user, returns 204 even when nothing matched, and removes cookies only for the current session; `RotateTokensWeb` (cookie, 204) and `RotateTokensMobile` (body in, tokens out) each do the checks inline: find the token by hash; a rotated token within `ReuseGracePeriodInSeconds` of its rotation returns 409 `Auth.TokenAlreadyRotated` (parallel refresh, cookies kept, client retries the original request), after it counts as reuse (revoke all + `RefreshTokenReuseException`); expired, logged-out or other-client tokens return 401; a `DbUpdateConcurrencyException` from `RotateAsync` also returns 409 `Auth.TokenAlreadyRotated`; on 401 the mobile client just drops its tokens locally), unit tests for `User`, `RefreshToken` and `ResultHttpExtensions`.
+Done: refresh token entity and persistence, JWT setup, options with startup validation, user and cookie providers, token service, role profiles, seeding, user domain validation, `ResultHttpExtensions`, `AuthError`, `LoginWeb`, `LoginMobile`, `Logout`, `LogoutAll` and `LogoutBySessionId` slices (all three serve both clients: `Logout` revokes the session from the `sid` claim, `LogoutAll` revokes all user tokens, both always remove auth cookies, which is harmless on mobile; `LogoutBySessionId` revokes a session of the current user, returns 204 even when nothing matched, and removes cookies only for the current session; `RotateTokensWeb` (cookie, 204) and `RotateTokensMobile` (body in, tokens out) each do the checks inline: find the token by hash; a rotated token within `ReuseGracePeriodInSeconds` of its rotation returns 409 `Auth.TokenAlreadyRotated` (parallel refresh, cookies kept, client retries the original request), after it counts as reuse (revoke all + `RefreshTokenReuseException`); expired, logged-out or other-client tokens return 401; a `DbUpdateConcurrencyException` from `RotateAsync` also returns 409 `Auth.TokenAlreadyRotated`; on 401 the mobile client just drops its tokens locally), unit tests for `User`, `RefreshToken` and `ResultHttpExtensions`, integration test project setup (no tests yet).
 
-Not done yet: remaining auth endpoints (sessions, register) in web and mobile variants, `AuthRateLimiter`, `CleanExpiredTokensJob`, CORS, email, integration tests.
+Not done yet: remaining auth endpoints (sessions, register) in web and mobile variants, `AuthRateLimiter`, `CleanExpiredTokensJob`, CORS, email, integration tests for the auth endpoints.
