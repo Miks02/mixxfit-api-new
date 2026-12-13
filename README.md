@@ -43,7 +43,7 @@ MixxFit/
 MixxFit.Api/
 ├── Common/
 │   ├── Interfaces/            # IEndpoint, IHandler, IUserProvider, ICookieProvider, ITokenService, IUserClock, AuthTokens
-│   └── Results/               # Result<T> union, Error, ErrorType, ResultHttpExtensions
+│   └── Results/               # Result<T> union, Error, ErrorType, ResultHttpExtensions, IdentityResultExtensions
 │
 ├── Domain/                    # No infrastructure dependencies (only ASP.NET Identity's IdentityUser)
 │   ├── Entities/
@@ -61,6 +61,8 @@ MixxFit.Api/
 │       ├── Common/            # ActiveSessionItem, ActiveSessionsQuery, SessionDevice, SessionDeviceResolver
 │       ├── LoginWeb/          # POST /auth/login
 │       ├── LoginMobile/       # POST /auth/mobile/login
+│       ├── RegisterWeb/       # POST /auth/register
+│       ├── RegisterMobile/    # POST /auth/mobile/register
 │       ├── RotateTokensWeb/   # POST /auth/rotate-tokens
 │       ├── RotateTokensMobile/# POST /auth/mobile/rotate-tokens
 │       ├── Logout/            # POST /auth/logout
@@ -150,6 +152,8 @@ JWT access tokens with persisted, rotating refresh tokens and **multiple concurr
 |---|---|---|---|
 | `POST /auth/login` | web | anonymous | `200` user, roles and active sessions; sets auth cookies |
 | `POST /auth/mobile/login` | mobile | anonymous | `200` user, roles, active sessions and both tokens (device name and platform required) |
+| `POST /auth/register` | web | anonymous | `201` (`Location: /users/me`) with the same body as web login; creates a `Client` and signs in with auth cookies |
+| `POST /auth/mobile/register` | mobile | anonymous | `201` (`Location: /users/me`) with the same body as mobile login; creates a `Client` and signs in (device name and platform required) |
 | `POST /auth/rotate-tokens` | web | anonymous, refresh token from cookie | `204`; sets new auth cookies |
 | `POST /auth/mobile/rotate-tokens` | mobile | anonymous, refresh token in body | `200` new token pair |
 | `POST /auth/logout` | both | access token | `204`; revokes the current session (from the `sid` claim) and removes auth cookies |
@@ -159,6 +163,7 @@ JWT access tokens with persisted, rotating refresh tokens and **multiple concurr
 | Error code | Status | When |
 |---|---|---|
 | `Auth.LoginFailed` | 401 | unknown email or wrong password (identical response for both) |
+| `Auth.EmailAlreadyInUse` | 400 | registration with an email that already exists (case and surrounding spaces ignored) |
 | `Auth.AccountLocked` | 429 | too many failed logins (Identity lockout) |
 | `Auth.MissingToken` | 401 | web rotation without a refresh cookie |
 | `Auth.ExpiredToken` | 401 | refresh token unknown, expired, logged out or issued for the other client type |
