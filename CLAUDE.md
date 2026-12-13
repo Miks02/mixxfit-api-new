@@ -65,7 +65,7 @@ Each use case is a folder `Features/<Area>/<UseCase>/` with `Endpoint`, `Handler
 - Endpoint: implements `IEndpoint.MapEndpoint(IEndpointRouteBuilder)`. Discovered by reflection in `Infrastructure/EndpointMapper.cs` and mapped under a root `/` group that applies `RequireAuthorization()`, `ValidationFilter` and `ProblemDetailsFilter`. Every endpoint is authenticated by default: public endpoints (login, register, refresh) must call `.AllowAnonymous()`.
 - Handler: implements `IHandler<TRequest, TResponse>` returning `Task<Result<TResponse>>`. Handlers use `AppDbContext` directly (no repositories) and call domain factories and methods.
 - Handlers are registered by a Scrutor scan (`AddHandlers()`) and wrapped by `LoggingDecorator` (`AddDecorators()`) in `InfrastructureRegistration.AddInfrastructure`.
-- Prefer separate slices over one slice with branches. When two variants of a use case differ (e.g. web and mobile login), each gets its own slice with its own request, validator and handler, even if that duplicates some code. Do not merge them behind `if` checks or conditional validation.
+- Prefer separate slices over one slice with branches. When two variants of a use case differ (e.g. web and mobile login), each gets its own slice with its own request, validator and handler, even if that duplicates some code. Do not merge them behind `if` checks or conditional validation. When the only difference is trivial and harmless for the other client (e.g. `Logout` always calling `RemoveAuthCookies`), keep one slice.
 - Authorization policies are named after roles: `UserRoles.Admin`, `UserRoles.Coach`, `UserRoles.Client` (`Domain/Entities/Users/UserRoles.cs`). Use the constants, never string literals.
 
 ### Result pattern
@@ -90,9 +90,9 @@ Each use case is a folder `Features/<Area>/<UseCase>/` with `Endpoint`, `Handler
 
 - Identity + JWT bearer. Tokens are created with `JsonWebTokenHandler` in `Infrastructure/Security/TokenService.cs`. Claims: `sub`, `email`, `jti`, `sid` (session id), short `role` claims. Inbound, `sub` maps to `ClaimTypes.NameIdentifier`, `role` to `ClaimTypes.Role`, `sid` stays `sid`.
 - The bearer reads the `AccessToken` cookie first (web), otherwise the `Authorization` header (mobile).
-- `ITokenService`: `CreateWebSessionAsync`, `CreateMobileSessionAsync`, `RotateAsync` (single `SaveChanges`; throws `DbUpdateConcurrencyException` when a parallel request rotated the same token, via the Postgres `xmin` row version), `RevokeAllUserTokensAsync`. Returns `AuthTokens` with raw tokens and expirations.
+- `ITokenService`: `CreateWebSessionAsync`, `CreateMobileSessionAsync`, `RotateAsync` (single `SaveChanges`; throws `DbUpdateConcurrencyException` when a parallel request rotated the same token, via the Postgres `xmin` row version), `RevokeAllUserTokensAsync`, `RevokeSessionAsync` (both via `ExecuteUpdate`). Returns `AuthTokens` with raw tokens and expirations.
 - `IUserProvider`: current user id, session id (`Guid`), roles, User-Agent, IP. `ICookieProvider`: `GetRefreshToken`, `SetAuthCookies` (access, refresh and non-HttpOnly `Session` cookies together), `RemoveAuthCookies`. Cookie names and the refresh cookie path (`/auth`) are in `AuthCookies`.
-- Auth endpoints come in separate web and mobile slices (`LoginWeb`, `LoginMobile`, ...). Web slices (`/auth/...`) set cookies through `ICookieProvider` in the handler and read the refresh token only from the cookie; tokens never appear in the web response body. Mobile slices (`/auth/mobile/...`) return tokens in the body and read the refresh token only from the body. No endpoint accepts both sources.
+- Auth endpoints come in separate web and mobile slices (`LoginWeb`, `LoginMobile`, ...), except `Logout` (`/auth/logout`), which serves both. Web slices (`/auth/...`) set cookies through `ICookieProvider` in the handler and read the refresh token only from the cookie; tokens never appear in the web response body. Mobile slices (`/auth/mobile/...`) return tokens in the body and read the refresh token only from the body. No endpoint accepts both sources.
 - Refresh token lifetime depends on the client (`RefreshTokenOptions.GetLifetime(ClientType)`): web is shorter, mobile longer.
 
 ### Configuration
@@ -133,6 +133,6 @@ Every config section has an options class with `const string SectionName`, regis
 
 ## Current state
 
-Done: refresh token entity and persistence, JWT setup, options with startup validation, user and cookie providers, token service, role profiles, seeding, user domain validation, `ResultHttpExtensions`, `AuthError`, `LoginWeb` and `LoginMobile` slices, unit tests for `User`, `RefreshToken` and `ResultHttpExtensions`.
+Done: refresh token entity and persistence, JWT setup, options with startup validation, user and cookie providers, token service, role profiles, seeding, user domain validation, `ResultHttpExtensions`, `AuthError`, `LoginWeb`, `LoginMobile` and `Logout` slices (one `Logout` for both clients: it revokes the session from the `sid` claim and always removes auth cookies, which is harmless on mobile; on 401 the mobile client just drops its tokens locally), unit tests for `User`, `RefreshToken` and `ResultHttpExtensions`.
 
-Not done yet: remaining auth endpoints (refresh, logout, logout-all, sessions, register) in web and mobile variants, refresh grace period and reuse handling in the rotate handler, `AuthRateLimiter`, `CleanExpiredTokensJob`, CORS, email, integration tests.
+Not done yet: remaining auth endpoints (refresh, logout-all, sessions, register) in web and mobile variants, refresh grace period and reuse handling in the rotate handler, `AuthRateLimiter`, `CleanExpiredTokensJob`, CORS, email, integration tests.
