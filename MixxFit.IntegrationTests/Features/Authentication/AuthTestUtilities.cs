@@ -1,5 +1,8 @@
 using System.Net.Http.Json;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -61,6 +64,26 @@ public static class AuthTestUtilities
 
     public static Guid CurrentSessionId(this IReadOnlyList<ActiveSessionItem> sessions)
         => sessions.Single(s => s.IsCurrentSession).SessionId;
+
+    public static RefreshTokenOptions GetRefreshTokenOptions(this IntegrationTestFactory factory)
+        => factory.Services.GetRequiredService<IOptions<RefreshTokenOptions>>().Value;
+
+    /// <summary>Client without a cookie container, for sending a chosen (e.g. old) refresh token cookie by hand.</summary>
+    public static HttpClient CreateClientWithoutCookies(this IntegrationTestFactory factory)
+        => factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false
+        });
+
+    public static string ReadCookieValue(this HttpResponseMessage response, string cookieName)
+        => Uri.UnescapeDataString(response.GetCookie(cookieName)!.Value.Value!);
+
+    public static Guid ReadSessionId(string accessToken)
+        => Guid.Parse(new JsonWebToken(accessToken).GetClaim(JwtRegisteredClaimNames.Sid).Value);
+
+    public static string ErrorCode(this ProblemDetails? problem)
+        => problem!.Extensions["errorCode"]!.ToString()!;
 
     /// <summary>Asserts that the response deletes all three auth cookies with the paths they were set with.</summary>
     public static void ShouldRemoveAuthCookies(this HttpResponseMessage response)

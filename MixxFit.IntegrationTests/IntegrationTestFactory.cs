@@ -26,8 +26,8 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
 
     /// <summary>
     /// The application clock. It starts at <see cref="TestConstants.StartTime"/>, stands still and moves only through
-    /// <c>Time.Advance(...)</c>. It cannot go back, so it is not reset between tests: compute expectations from
-    /// <c>Time.GetUtcNow()</c>, never from fixed dates.
+    /// <c>Time.Advance(...)</c> or <c>Time.SetUtcNow(...)</c>. It cannot go back, so each reset only moves it to the next
+    /// whole minute: compute expectations from <c>Time.GetUtcNow()</c>, never from fixed dates.
     /// </summary>
     public FakeTimeProvider Time { get; } = new(TestConstants.StartTime);
 
@@ -81,9 +81,16 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         });
     }
 
-    /// <summary>Empties every table and seeds roles and the admin again, so each test starts from the same state.</summary>
+    /// <summary>
+    /// Empties every table and seeds roles and the admin again, so each test starts from the same state.
+    /// Also moves the clock to the next whole minute: a previous test may have left it at a sub-microsecond value,
+    /// which Postgres (microseconds) and JWT <c>exp</c> (seconds) would round and so make boundary checks order dependent.
+    /// </summary>
     public async Task ResetDatabaseAsync()
     {
+        var now = Time.GetUtcNow();
+        Time.SetUtcNow(new DateTimeOffset(now.Ticks - now.Ticks % TimeSpan.TicksPerMinute, TimeSpan.Zero).AddMinutes(1));
+
         await _respawner.ResetAsync(_connection);
 
         await using var scope = Services.CreateAsyncScope();
