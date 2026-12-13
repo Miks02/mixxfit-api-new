@@ -24,6 +24,7 @@ public static class InfrastructureRegistration
         services.AddOpenApi();
         services.AddCustomProblemDetails();
         services.AddGlobalRateLimiter();
+        services.AddAuthRateLimiter();
         services.AddExceptionHandler<UnauthorizedAccessExceptionHandler>();
         services.AddExceptionHandler<TokensRevokedExceptionHandler>();
         services.AddExceptionHandler<RefreshTokenReuseExceptionHandler>();

@@ -1,7 +1,8 @@
+using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -58,9 +59,32 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Time);
 
-            // Every TestServer request has no remote IP, so all tests would share one rate limit bucket.
-            services.Configure<RateLimiterOptions>(options => options.GlobalLimiter = null);
+            services.AddSingleton<IStartupFilter, TestRemoteIpStartupFilter>();
         });
+    }
+
+    /// <summary>Header that pins the remote IP of a request, for tests of the per-IP rate limiters.</summary>
+    public const string RemoteIpHeader = "X-Test-Remote-Ip";
+
+    /// <summary>
+    /// TestServer requests have no remote IP, so every request would share one rate limit partition and tests
+    /// would start failing with 429. Each request gets a unique IP instead, unless it sets <see cref="RemoteIpHeader"/>.
+    /// </summary>
+    private sealed class TestRemoteIpStartupFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, nextMiddleware) =>
+            {
+                context.Connection.RemoteIpAddress = context.Request.Headers.TryGetValue(RemoteIpHeader, out var ip)
+                    ? IPAddress.Parse(ip.ToString())
+                    : new IPAddress(Guid.NewGuid().ToByteArray());
+
+                return nextMiddleware(context);
+            });
+
+            next(app);
+        };
     }
 
     public async ValueTask InitializeAsync()
