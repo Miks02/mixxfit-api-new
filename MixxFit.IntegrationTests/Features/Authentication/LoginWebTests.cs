@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using AwesomeAssertions;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.Net.Http.Headers;
 using MixxFit.Api.Domain.Entities.RefreshTokens;
 using MixxFit.Api.Domain.Entities.Users;
@@ -279,6 +280,47 @@ public class LoginWebTests(IntegrationTestFactory factory) : IClassFixture<Integ
 
         var user = await factory.GetUserAsync(TestConstants.AdminEmail);
         (await factory.GetRefreshTokensAsync(user.Id)).Should().BeEmpty();
+    }
+
+    #endregion
+
+    #region Access token
+
+    [Fact]
+    public async Task Login_WithValidCredentials_AccessTokenShouldCarryUserSessionAndRoleClaims()
+    {
+        var issuedAt = factory.Time.GetUtcNow();
+
+        var response = await LoginAsync();
+        var login = await response.ToEndpointResponse<LoginWebResponse>();
+
+        var user = await factory.GetUserAsync(TestConstants.AdminEmail);
+        response.ReadCookieValue(AuthCookies.AccessToken)
+            .ShouldBeAccessTokenFor(user, login.Data!.ActiveSessions.CurrentSessionId(), issuedAt, UserRoles.Admin);
+    }
+
+    [Fact]
+    public async Task Login_AsClient_AccessTokenShouldCarryOnlyClientRole()
+    {
+        var clientUser = await factory.CreateClientUserAsync();
+        var issuedAt = factory.Time.GetUtcNow();
+
+        var response = await LoginAsync(TestConstants.ClientEmail, TestConstants.ClientPassword);
+        var login = await response.ToEndpointResponse<LoginWebResponse>();
+
+        login.Data!.Roles.Should().Equal(UserRoles.Client);
+        response.ReadCookieValue(AuthCookies.AccessToken)
+            .ShouldBeAccessTokenFor(clientUser, login.Data.ActiveSessions.CurrentSessionId(), issuedAt, UserRoles.Client);
+    }
+
+    [Fact]
+    public async Task Login_Twice_ShouldIssueAccessTokensWithDifferentIdAndSession()
+    {
+        var first = new JsonWebToken((await LoginAsync()).ReadCookieValue(AuthCookies.AccessToken));
+        var second = new JsonWebToken((await LoginAsync()).ReadCookieValue(AuthCookies.AccessToken));
+
+        second.Id.Should().NotBe(first.Id);
+        second.GetClaim(JwtRegisteredClaimNames.Sid).Value.Should().NotBe(first.GetClaim(JwtRegisteredClaimNames.Sid).Value);
     }
 
     #endregion

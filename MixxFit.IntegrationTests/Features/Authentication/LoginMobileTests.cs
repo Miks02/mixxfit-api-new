@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using AwesomeAssertions;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.Net.Http.Headers;
 using MixxFit.Api.Domain.Entities.RefreshTokens;
 using MixxFit.Api.Domain.Entities.Users;
@@ -285,6 +286,44 @@ public class LoginMobileTests(IntegrationTestFactory factory) : IClassFixture<In
         var response = await LoginAsync();
 
         response.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    #endregion
+
+    #region Access token
+
+    [Fact]
+    public async Task Login_WithValidCredentials_AccessTokenShouldCarryUserSessionAndRoleClaims()
+    {
+        var issuedAt = factory.Time.GetUtcNow();
+
+        var result = await (await LoginAsync()).ToEndpointResponse<LoginMobileResponse>();
+
+        var user = await factory.GetUserAsync(TestConstants.AdminEmail);
+        result.Data!.AccessToken
+            .ShouldBeAccessTokenFor(user, result.Data.ActiveSessions.CurrentSessionId(), issuedAt, UserRoles.Admin);
+    }
+
+    [Fact]
+    public async Task Login_AsClient_AccessTokenShouldCarryOnlyClientRole()
+    {
+        var clientUser = await factory.CreateClientUserAsync();
+        var issuedAt = factory.Time.GetUtcNow();
+
+        var result = await (await LoginAsync(TestConstants.ClientEmail, TestConstants.ClientPassword))
+            .ToEndpointResponse<LoginMobileResponse>();
+
+        result.Data!.Roles.Should().Equal(UserRoles.Client);
+        result.Data.AccessToken
+            .ShouldBeAccessTokenFor(clientUser, result.Data.ActiveSessions.CurrentSessionId(), issuedAt, UserRoles.Client);
+    }
+
+    [Fact]
+    public async Task Login_WithValidCredentials_AccessTokenExpiryShouldMatchResponse()
+    {
+        var result = await (await LoginAsync()).ToEndpointResponse<LoginMobileResponse>();
+
+        new JsonWebToken(result.Data!.AccessToken).ValidTo.Should().Be(result.Data.AccessTokenExpiresAt.UtcDateTime);
     }
 
     #endregion

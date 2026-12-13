@@ -85,6 +85,25 @@ public static class AuthTestUtilities
     public static string ErrorCode(this ProblemDetails? problem)
         => problem!.Extensions["errorCode"]!.ToString()!;
 
+    /// <summary>Asserts the claims and times of an access token issued at <paramref name="issuedAt"/>.</summary>
+    public static void ShouldBeAccessTokenFor(
+        this string accessToken, User user, Guid sessionId, DateTimeOffset issuedAt, params string[] roles)
+    {
+        var jwt = new JsonWebToken(accessToken);
+
+        jwt.Subject.Should().Be(user.Id);
+        jwt.GetClaim(JwtRegisteredClaimNames.Email).Value.Should().Be(user.Email);
+        jwt.GetClaim(JwtRegisteredClaimNames.Sid).Value.Should().Be(sessionId.ToString());
+        Guid.TryParse(jwt.Id, out _).Should().BeTrue("jti must be a GUID");
+        jwt.Claims.Where(c => c.Type == "role").Select(c => c.Value).Should().BeEquivalentTo(roles);
+
+        jwt.Issuer.Should().Be("test");
+        jwt.Audiences.Should().Equal("test");
+        jwt.IssuedAt.Should().Be(issuedAt.UtcDateTime);
+        jwt.ValidFrom.Should().Be(issuedAt.UtcDateTime);
+        jwt.ValidTo.Should().Be(issuedAt.UtcDateTime.AddMinutes(15));
+    }
+
     /// <summary>Asserts that the response deletes all three auth cookies with the paths they were set with.</summary>
     public static void ShouldRemoveAuthCookies(this HttpResponseMessage response)
     {
