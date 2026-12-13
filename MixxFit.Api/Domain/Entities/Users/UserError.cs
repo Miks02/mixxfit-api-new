@@ -24,4 +24,7 @@ public static class UserError
 
     public static Error EmailInvalid()
         => new("User.EmailInvalid", "Email is not a valid email address", ErrorType.Validation);
+
+    public static Error NotFound()
+        => new("User.NotFound", "User was not found", ErrorType.NotFound);
 }
