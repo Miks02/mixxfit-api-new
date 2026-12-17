@@ -59,6 +59,18 @@ public class SetGoalHandler(
         
         if (newWeightGoalResult is not WeightGoal goal)
             return newWeightGoalResult.GetErrorOrThrow();
+
+        var latestActiveGoal = await context.WeightGoals
+            .Where(wg => wg.FitnessProfileId == userId &&
+                         wg.GoalStatus == GoalStatus.InProgress)
+            .FirstOrDefaultAsync(ct);
+
+        if (latestActiveGoal is not null)
+        {
+            var deactivationResult = latestActiveGoal.Deactivate(request.GoalSetAt.UtcDateTime);
+            if(deactivationResult is not Updated)
+                return deactivationResult.GetErrorOrThrow();
+        }
         
         context.WeightGoals.Add(goal);
         await context.SaveChangesAsync(ct);
