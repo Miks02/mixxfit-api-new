@@ -10,6 +10,8 @@ public class WeightGoal : IAuditable, ISoftDeletable
     public Weight StartingWeight { get; private set; } = null!;
     public DateTime GoalSetAt { get; private set; }
     public GoalType GoalType { get; private set; }
+    public GoalStatus GoalStatus { get; private set; } 
+    public DateTime? GoalReachedAt { get; private set; }
     
     public FitnessProfile FitnessProfile { get; private set; } = null!;
     public string FitnessProfileId { get; private set; } = null!;

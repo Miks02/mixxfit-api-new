@@ -33,6 +33,13 @@ public class WeightGoalConfiguration : IEntityTypeConfiguration<WeightGoal>
         builder.Property(wg => wg.GoalType)
             .HasConversion<string>()
             .IsRequired();
+
+        builder.Property(wg => wg.GoalStatus)
+            .HasConversion<string>()
+            .IsRequired();
+
+        builder.Property(wg => wg.GoalReachedAt)
+            .IsRequired(false);
         
         builder.Property(wg => wg.GoalSetAt)
             .IsRequired();
