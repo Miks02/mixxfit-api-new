@@ -18,4 +18,7 @@ public static class WeightGoalError
             "WeightGoal.MaintainTargetOutOfRange",
             "Target weight for a maintain goal is too far from the starting weight.",
             ErrorType.Validation);
+    
+    public static Error AlreadyDeactivated() =>
+        new("WeightGoal.AlreadyDeactivated", "Weight goal is already deactivated.", ErrorType.Conflict);
 }

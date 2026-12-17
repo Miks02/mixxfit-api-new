@@ -13,6 +13,7 @@ public class WeightGoal : IAuditable, ISoftDeletable
     public GoalType GoalType { get; private set; }
     public GoalStatus GoalStatus { get; private set; } 
     public DateTime? GoalReachedAt { get; private set; }
+    public DateTime? DeactivatedAt { get; private set; }
     
     public FitnessProfile FitnessProfile { get; private set; } = null!;
     public string FitnessProfileId { get; private set; } = null!;
@@ -50,6 +51,17 @@ public class WeightGoal : IAuditable, ISoftDeletable
         };
 
         return weightGoal;
+    }
+
+    public Result<Updated> Deactivate(DateTime deactivatedAt)
+    {
+        if(GoalStatus == GoalStatus.Inactive)
+            return WeightGoalError.AlreadyDeactivated();
+        
+        DeactivatedAt = deactivatedAt;
+        GoalStatus = GoalStatus.Inactive;
+
+        return new Updated();
     }
 
     private static Result<Validated> Validate(

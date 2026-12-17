@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217121121_AddGoalStatusAndDateOfReachingTheGoal";
+    public override string LastMigrationId => "20261217220514_AddCheckConstraintsAndDeactivatedAtInWeightGoals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -426,6 +426,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<DateTime?>("DeactivatedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<DateTime?>("DeletedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -478,7 +481,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("FitnessProfileId");
 
-                b.ToTable("WeightGoals");
+                b.HasIndex("GoalSetAt");
+
+                b.HasIndex("GoalStatus");
+
+                b.HasIndex("GoalType");
+
+                b.ToTable("WeightGoals", t =>
+                    {
+                        t.HasCheckConstraint("CK_WeightGoal_TargetWeightByGoalType", "(\"GoalType\" = 'Lose' AND \"TargetWeight\" < \"StartingWeight\")\nOR (\"GoalType\" = 'Gain' AND \"TargetWeight\" > \"StartingWeight\")\nOR (\"GoalType\" = 'Maintain'\n    AND ABS(\"TargetWeight\" - \"StartingWeight\") <= \"StartingWeight\" * 0.025)");
+                    });
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
