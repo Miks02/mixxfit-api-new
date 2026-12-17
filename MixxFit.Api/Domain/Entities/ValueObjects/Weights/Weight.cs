@@ -9,7 +9,7 @@ public record Weight : IComparable<Weight>
 
     public static Result<Weight> FromKilograms(decimal value)
     {
-        if(value <= 0)
+        if(value < 0)
             return WeightError.NegativeValue();
 
         return new Weight { Value = value };
@@ -17,7 +17,7 @@ public record Weight : IComparable<Weight>
 
     public static Result<Weight> FromPounds(decimal value)
     {
-        if(value <= 0)
+        if(value < 0)
             return WeightError.NegativeValue();
 
         return new Weight { Value = value * WeightConstants.KilogramsPerPound };
