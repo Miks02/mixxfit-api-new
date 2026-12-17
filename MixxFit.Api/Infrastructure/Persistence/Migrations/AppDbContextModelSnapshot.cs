@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213083843_AddLastLoginToUsers";
+    public override string LastMigrationId => "20261217014459_AddFitnessProfiles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -187,6 +187,38 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId");
 
                 b.ToTable("Coaches");
+            });
+
+        modelBuilder.Entity("MixxFit.Api.Domain.Entities.FitnessProfiles.FitnessProfile", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DateOfBirth")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Gender")
+                    .HasColumnType("text");
+
+                b.Property<decimal?>("Height")
+                    .HasPrecision(6, 2)
+                    .HasColumnType("numeric(6,2)");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("UserId");
+
+                b.ToTable("FitnessProfiles");
             });
 
         modelBuilder.Entity("MixxFit.Api.Domain.Entities.RefreshTokens.RefreshToken", b =>
@@ -422,6 +454,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("MixxFit.Api.Domain.Entities.FitnessProfiles.FitnessProfile", b =>
+            {
+                b.HasOne("MixxFit.Api.Domain.Entities.Users.User", "User")
+                    .WithOne("FitnessProfile")
+                    .HasForeignKey("MixxFit.Api.Domain.Entities.FitnessProfiles.FitnessProfile", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("MixxFit.Api.Domain.Entities.RefreshTokens.RefreshToken", b =>
             {
                 b.HasOne("MixxFit.Api.Domain.Entities.Users.User", "User")
@@ -440,6 +483,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Client");
 
                 b.Navigation("Coach");
+
+                b.Navigation("FitnessProfile")
+                    .IsRequired();
 
                 b.Navigation("RefreshTokens");
             });

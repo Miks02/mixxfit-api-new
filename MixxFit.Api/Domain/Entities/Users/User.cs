@@ -4,6 +4,7 @@ using MixxFit.Api.Common.Results;
 using MixxFit.Api.Domain.Entities.Admins;
 using MixxFit.Api.Domain.Entities.Clients;
 using MixxFit.Api.Domain.Entities.Coaches;
+using MixxFit.Api.Domain.Entities.FitnessProfiles;
 using MixxFit.Api.Domain.Entities.RefreshTokens;
 
 namespace MixxFit.Api.Domain.Entities.Users;
@@ -18,6 +19,7 @@ public class User : IdentityUser
     public Admin? Admin { get; private set; }
     public Coach? Coach { get; private set; }
     public Client? Client { get; private set; }
+    public FitnessProfile FitnessProfile { get; private set; }
 
     private readonly List<RefreshToken> _refreshTokens = [];
     public IReadOnlyCollection<RefreshToken> RefreshTokens => _refreshTokens.AsReadOnly();
@@ -41,7 +43,7 @@ public class User : IdentityUser
         string lastName,
         string email,
         bool emailConfirmed,
-        Action<User> attachProfile)
+        Action<User> attachType)
     {
         if (Validate(firstName, lastName, email) is { } error)
             return error;
@@ -57,7 +59,8 @@ public class User : IdentityUser
             EmailConfirmed = emailConfirmed
         };
 
-        attachProfile(user);
+        attachType(user);
+        FitnessProfile.CreateEmpty(user.Id);
         return user;
     }
 

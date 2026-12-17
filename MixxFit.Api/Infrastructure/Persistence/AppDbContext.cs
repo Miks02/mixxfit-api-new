@@ -6,6 +6,7 @@ using MixxFit.Api.Domain;
 using MixxFit.Api.Domain.Entities.Admins;
 using MixxFit.Api.Domain.Entities.Clients;
 using MixxFit.Api.Domain.Entities.Coaches;
+using MixxFit.Api.Domain.Entities.FitnessProfiles;
 using MixxFit.Api.Domain.Entities.RefreshTokens;
 using MixxFit.Api.Domain.Entities.Users;
 
@@ -17,6 +18,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<Admin> Admins => Set<Admin>();
     public DbSet<Coach> Coaches => Set<Coach>();
     public DbSet<Client> Clients => Set<Client>();
+    public DbSet<FitnessProfile> FitnessProfiles => Set<FitnessProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
