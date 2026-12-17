@@ -3,13 +3,14 @@ using AwesomeAssertions;
 using MixxFit.Api.Common.Results;
 using MixxFit.Api.Domain.Entities.Auth;
 using MixxFit.Api.Domain.Entities.Users;
+using MixxFit.Api.Domain.Entities.ValueObjects.Weights;
 
 namespace MixxFit.UnitTests.Domain;
 
 /// <summary>Conventions every error catalog (<c>Domain/Entities/&lt;Area&gt;/&lt;Area&gt;Error.cs</c>) must follow.</summary>
 public class ErrorCatalogTests
 {
-    private static readonly Type[] Catalogs = [typeof(AuthError), typeof(UserError)];
+    private static readonly Type[] Catalogs = [typeof(AuthError), typeof(UserError), typeof(WeightError)];
 
     public static TheoryData<Type> CatalogTypes => new(Catalogs);
 
