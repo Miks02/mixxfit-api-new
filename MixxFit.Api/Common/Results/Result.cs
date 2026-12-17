@@ -34,4 +34,6 @@ public union Result<T>(T, Error);
 public sealed record Deleted;
 public sealed record Updated;
 
+public sealed record Validated;
+
 
