@@ -1,3 +1,4 @@
+using MixxFit.Api.Common.Results;
 using MixxFit.Api.Domain.Entities.FitnessProfiles;
 using MixxFit.Api.Domain.Entities.ValueObjects.Weights;
 
@@ -22,4 +23,62 @@ public class WeightGoal : IAuditable, ISoftDeletable
     public DateTime? DeletedAt { get; private set; }
     
     private WeightGoal() {}
+
+    public static Result<WeightGoal> Create(
+        string fitnessProfileId,
+        Weight targetWeight,
+        Weight startingWeight,
+        GoalType goalType,
+        DateTimeOffset goalSetAt,
+        DateTime utcNow)
+    {
+        var validationResult = Validate(targetWeight.Value, startingWeight.Value, goalType, goalSetAt, utcNow); 
+        
+        if(validationResult.Value is Error error)
+            return error;
+        
+        var weightGoal = new WeightGoal
+        {
+            FitnessProfileId = fitnessProfileId,
+            TargetWeight = targetWeight,
+            StartingWeight = startingWeight,
+            GoalType = goalType,
+            GoalSetAt = goalSetAt.UtcDateTime,
+            GoalStatus = GoalStatus.InProgress
+        };
+
+        return weightGoal;
+    }
+
+    private static Result<Validated> Validate(
+        decimal targetWeight,
+        decimal startingWeight,
+        GoalType goalType,
+        DateTimeOffset goalSetAt,
+        DateTimeOffset utcNow)
+    {
+        if(goalSetAt > utcNow)
+            return WeightGoalError.InvalidGoalSetDate();
+
+        if(goalType == GoalType.Maintain)
+        {
+            var maxDifference = startingWeight * WeightGoalConstants.MaintainToleranceRatio;
+
+            if(Math.Abs(targetWeight - startingWeight) > maxDifference)
+                return WeightGoalError.MaintainTargetOutOfRange();
+
+            return new Validated();
+        }
+
+        if(targetWeight == startingWeight)
+            return WeightGoalError.EqualWeights();
+        
+        if(targetWeight > startingWeight && goalType == GoalType.Lose)
+            return WeightGoalError.InvalidGoalType();
+        
+        if(targetWeight < startingWeight && goalType == GoalType.Gain)
+            return WeightGoalError.InvalidGoalType(); 
+        
+        return new Validated();
+    }
 }

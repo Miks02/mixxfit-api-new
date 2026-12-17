@@ -1,0 +1,229 @@
+using AwesomeAssertions;
+using MixxFit.Api.Common.Results;
+using MixxFit.Api.Domain.Entities.ValueObjects.Weights;
+using MixxFit.Api.Domain.Entities.WeightGoals;
+using Xunit.Sdk;
+
+namespace MixxFit.UnitTests.Domain.Entities.WeightGoals;
+
+public class WeightGoalTests
+{
+    private const string FitnessProfileId = "0b6f7c1e-3d2a-4f5b-9c8d-1e2f3a4b5c6d";
+    // Smallest step the database stores (precision 6, scale 3).
+    private const decimal SmallestStep = 0.001m;
+
+    private static readonly DateTime UtcNow = new(2026, 3, 15, 10, 30, 0, DateTimeKind.Utc);
+
+    private static Weight Kilograms(decimal value)
+        => Weight.FromKilograms(value) switch
+        {
+            Weight weight => weight,
+            Error error => throw new XunitException($"Expected a weight, but got error '{error.Code}'.")
+        };
+
+    private static Result<WeightGoal> Create(
+        decimal targetWeight = 75m,
+        decimal startingWeight = 80m,
+        GoalType goalType = GoalType.Lose,
+        DateTimeOffset? goalSetAt = null)
+        => WeightGoal.Create(
+            FitnessProfileId,
+            Kilograms(targetWeight),
+            Kilograms(startingWeight),
+            goalType,
+            goalSetAt ?? new DateTimeOffset(UtcNow),
+            UtcNow);
+
+    private static WeightGoal CreateValid(
+        decimal targetWeight = 75m,
+        decimal startingWeight = 80m,
+        GoalType goalType = GoalType.Lose,
+        DateTimeOffset? goalSetAt = null)
+        => Create(targetWeight, startingWeight, goalType, goalSetAt) switch
+        {
+            WeightGoal goal => goal,
+            Error error => throw new XunitException($"Expected a weight goal, but got error '{error.Code}'.")
+        };
+
+    private static Error CreateInvalid(
+        decimal targetWeight = 75m,
+        decimal startingWeight = 80m,
+        GoalType goalType = GoalType.Lose,
+        DateTimeOffset? goalSetAt = null)
+        => Create(targetWeight, startingWeight, goalType, goalSetAt) switch
+        {
+            Error error => error,
+            WeightGoal => throw new XunitException("Expected a validation error, but a weight goal was created.")
+        };
+
+    #region Creation
+
+    [Fact]
+    public void Create_ShouldMapProvidedValues()
+    {
+        var goalSetAt = new DateTimeOffset(UtcNow.AddDays(-1));
+
+        var goal = CreateValid(targetWeight: 75m, startingWeight: 80m, goalType: GoalType.Lose, goalSetAt: goalSetAt);
+
+        goal.FitnessProfileId.Should().Be(FitnessProfileId);
+        goal.TargetWeight.Should().Be(Kilograms(75m));
+        goal.StartingWeight.Should().Be(Kilograms(80m));
+        goal.GoalType.Should().Be(GoalType.Lose);
+        goal.GoalSetAt.Should().Be(UtcNow.AddDays(-1));
+    }
+
+    [Fact]
+    public void Create_ShouldStartInProgressWithoutReachedDate()
+    {
+        var goal = CreateValid();
+
+        goal.GoalStatus.Should().Be(GoalStatus.InProgress);
+        goal.GoalReachedAt.Should().BeNull();
+        goal.IsDeleted.Should().BeFalse();
+        goal.DeletedAt.Should().BeNull();
+    }
+
+    #endregion
+
+    #region Goal set date
+
+    public static TheoryData<TimeSpan> NotFutureOffsets => [TimeSpan.Zero, -TimeSpan.FromTicks(1), -TimeSpan.FromDays(365)];
+
+    [Theory]
+    [MemberData(nameof(NotFutureOffsets))]
+    public void Create_WhenGoalSetAtIsNotInFuture_ShouldSucceed(TimeSpan offsetFromNow)
+    {
+        var goal = CreateValid(goalSetAt: new DateTimeOffset(UtcNow + offsetFromNow));
+
+        goal.GoalSetAt.Should().Be(UtcNow + offsetFromNow);
+    }
+
+    public static TheoryData<TimeSpan> FutureOffsets => [TimeSpan.FromTicks(1), TimeSpan.FromSeconds(1), TimeSpan.FromDays(1)];
+
+    [Theory]
+    [MemberData(nameof(FutureOffsets))]
+    public void Create_WhenGoalSetAtIsInFuture_ShouldReturnInvalidGoalSetDate(TimeSpan offsetFromNow)
+    {
+        CreateInvalid(goalSetAt: new DateTimeOffset(UtcNow + offsetFromNow))
+            .Should().Be(WeightGoalError.InvalidGoalSetDate());
+    }
+
+    [Fact]
+    public void Create_WhenGoalSetAtHasOffset_ShouldCompareInstantsNotClockTimes()
+    {
+        // 11:30 at +02:00 is 09:30 UTC, an hour before now, although the clock time is later.
+        var goalSetAt = new DateTimeOffset(2026, 3, 15, 11, 30, 0, TimeSpan.FromHours(2));
+
+        Create(goalSetAt: goalSetAt).Value.Should().BeOfType<WeightGoal>();
+    }
+
+    [Fact]
+    public void Create_WhenGoalSetAtHasOffsetAndIsInFuture_ShouldReturnInvalidGoalSetDate()
+    {
+        // 10:30 at -01:00 is 11:30 UTC, an hour after now, although the clock time is the same.
+        var goalSetAt = new DateTimeOffset(2026, 3, 15, 10, 30, 0, TimeSpan.FromHours(-1));
+
+        CreateInvalid(goalSetAt: goalSetAt).Should().Be(WeightGoalError.InvalidGoalSetDate());
+    }
+
+    #endregion
+
+    #region Goal type
+
+    public static TheoryData<decimal, decimal> LowerTargets => new()
+    {
+        { 75m, 80m },
+        { 80m - SmallestStep, 80m },
+        { 0m, 80m }
+    };
+
+    [Theory]
+    [MemberData(nameof(LowerTargets))]
+    public void Create_WhenLosingAndTargetIsBelowStart_ShouldSucceed(decimal target, decimal start)
+    {
+        CreateValid(target, start, GoalType.Lose).GoalType.Should().Be(GoalType.Lose);
+    }
+
+    [Theory]
+    [MemberData(nameof(LowerTargets))]
+    public void Create_WhenGainingAndTargetIsBelowStart_ShouldReturnInvalidGoalType(decimal target, decimal start)
+    {
+        CreateInvalid(target, start, GoalType.Gain).Should().Be(WeightGoalError.InvalidGoalType());
+    }
+
+    public static TheoryData<decimal, decimal> HigherTargets => new()
+    {
+        { 85m, 80m },
+        { 80m + SmallestStep, 80m },
+        { 80m, 0m }
+    };
+
+    [Theory]
+    [MemberData(nameof(HigherTargets))]
+    public void Create_WhenGainingAndTargetIsAboveStart_ShouldSucceed(decimal target, decimal start)
+    {
+        CreateValid(target, start, GoalType.Gain).GoalType.Should().Be(GoalType.Gain);
+    }
+
+    [Theory]
+    [MemberData(nameof(HigherTargets))]
+    public void Create_WhenLosingAndTargetIsAboveStart_ShouldReturnInvalidGoalType(decimal target, decimal start)
+    {
+        CreateInvalid(target, start, GoalType.Lose).Should().Be(WeightGoalError.InvalidGoalType());
+    }
+
+    [Theory]
+    [InlineData(GoalType.Lose)]
+    [InlineData(GoalType.Gain)]
+    public void Create_WhenLosingOrGainingAndTargetEqualsStart_ShouldReturnEqualWeights(GoalType goalType)
+    {
+        CreateInvalid(80m, 80m, goalType).Should().Be(WeightGoalError.EqualWeights());
+    }
+
+    #endregion
+
+    #region Maintain
+
+    // At 80 kg the tolerance of 2.5% is exactly 2 kg; at 50 kg it is 1.25 kg.
+    public static TheoryData<decimal, decimal> TargetsWithinTolerance => new()
+    {
+        { 80m, 80m },
+        { 79m, 80m },
+        { 81m, 80m },
+        { 78m, 80m },
+        { 82m, 80m },
+        { 78m + SmallestStep, 80m },
+        { 82m - SmallestStep, 80m },
+        { 48.75m, 50m },
+        { 51.25m, 50m },
+        { 0m, 0m }
+    };
+
+    [Theory]
+    [MemberData(nameof(TargetsWithinTolerance))]
+    public void Create_WhenMaintainingAndTargetIsWithinTolerance_ShouldSucceed(decimal target, decimal start)
+    {
+        CreateValid(target, start, GoalType.Maintain).GoalType.Should().Be(GoalType.Maintain);
+    }
+
+    public static TheoryData<decimal, decimal> TargetsOutsideTolerance => new()
+    {
+        { 78m - SmallestStep, 80m },
+        { 82m + SmallestStep, 80m },
+        { 75m, 80m },
+        { 85m, 80m },
+        { 48.75m - SmallestStep, 50m },
+        { 51.25m + SmallestStep, 50m },
+        { SmallestStep, 0m },
+        { 0m, 80m }
+    };
+
+    [Theory]
+    [MemberData(nameof(TargetsOutsideTolerance))]
+    public void Create_WhenMaintainingAndTargetIsOutsideTolerance_ShouldReturnMaintainTargetOutOfRange(decimal target, decimal start)
+    {
+        CreateInvalid(target, start, GoalType.Maintain).Should().Be(WeightGoalError.MaintainTargetOutOfRange());
+    }
+
+    #endregion
+}
