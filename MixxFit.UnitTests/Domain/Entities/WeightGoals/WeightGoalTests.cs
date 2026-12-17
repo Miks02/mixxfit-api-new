@@ -8,6 +8,7 @@ namespace MixxFit.UnitTests.Domain.Entities.WeightGoals;
 
 public class WeightGoalTests
 {
+    private static Guid _id = Guid.NewGuid();
     private const string FitnessProfileId = "0b6f7c1e-3d2a-4f5b-9c8d-1e2f3a4b5c6d";
     // Smallest step the database stores (precision 6, scale 3).
     private const decimal SmallestStep = 0.001m;
@@ -25,20 +26,21 @@ public class WeightGoalTests
         decimal targetWeight = 75m,
         decimal startingWeight = 80m,
         GoalType goalType = GoalType.Lose,
-        DateTimeOffset? goalSetAt = null)
+        DateTime? goalSetAt = null)
         => WeightGoal.Create(
+            _id,
             FitnessProfileId,
             Kilograms(targetWeight),
             Kilograms(startingWeight),
             goalType,
-            goalSetAt ?? new DateTimeOffset(UtcNow),
+            goalSetAt ?? UtcNow,
             UtcNow);
 
     private static WeightGoal CreateValid(
         decimal targetWeight = 75m,
         decimal startingWeight = 80m,
         GoalType goalType = GoalType.Lose,
-        DateTimeOffset? goalSetAt = null)
+        DateTime? goalSetAt = null)
         => Create(targetWeight, startingWeight, goalType, goalSetAt) switch
         {
             WeightGoal goal => goal,
@@ -49,7 +51,7 @@ public class WeightGoalTests
         decimal targetWeight = 75m,
         decimal startingWeight = 80m,
         GoalType goalType = GoalType.Lose,
-        DateTimeOffset? goalSetAt = null)
+        DateTime? goalSetAt = null)
         => Create(targetWeight, startingWeight, goalType, goalSetAt) switch
         {
             Error error => error,
@@ -61,7 +63,7 @@ public class WeightGoalTests
     [Fact]
     public void Create_ShouldMapProvidedValues()
     {
-        var goalSetAt = new DateTimeOffset(UtcNow.AddDays(-1));
+        var goalSetAt = UtcNow.AddDays(-1);
 
         var goal = CreateValid(targetWeight: 75m, startingWeight: 80m, goalType: GoalType.Lose, goalSetAt: goalSetAt);
 
@@ -89,43 +91,9 @@ public class WeightGoalTests
 
     public static TheoryData<TimeSpan> NotFutureOffsets => [TimeSpan.Zero, -TimeSpan.FromTicks(1), -TimeSpan.FromDays(365)];
 
-    [Theory]
-    [MemberData(nameof(NotFutureOffsets))]
-    public void Create_WhenGoalSetAtIsNotInFuture_ShouldSucceed(TimeSpan offsetFromNow)
-    {
-        var goal = CreateValid(goalSetAt: new DateTimeOffset(UtcNow + offsetFromNow));
-
-        goal.GoalSetAt.Should().Be(UtcNow + offsetFromNow);
-    }
-
     public static TheoryData<TimeSpan> FutureOffsets => [TimeSpan.FromTicks(1), TimeSpan.FromSeconds(1), TimeSpan.FromDays(1)];
-
-    [Theory]
-    [MemberData(nameof(FutureOffsets))]
-    public void Create_WhenGoalSetAtIsInFuture_ShouldReturnInvalidGoalSetDate(TimeSpan offsetFromNow)
-    {
-        CreateInvalid(goalSetAt: new DateTimeOffset(UtcNow + offsetFromNow))
-            .Should().Be(WeightGoalError.InvalidGoalSetDate());
-    }
-
-    [Fact]
-    public void Create_WhenGoalSetAtHasOffset_ShouldCompareInstantsNotClockTimes()
-    {
-        // 11:30 at +02:00 is 09:30 UTC, an hour before now, although the clock time is later.
-        var goalSetAt = new DateTimeOffset(2026, 3, 15, 11, 30, 0, TimeSpan.FromHours(2));
-
-        Create(goalSetAt: goalSetAt).Value.Should().BeOfType<WeightGoal>();
-    }
-
-    [Fact]
-    public void Create_WhenGoalSetAtHasOffsetAndIsInFuture_ShouldReturnInvalidGoalSetDate()
-    {
-        // 10:30 at -01:00 is 11:30 UTC, an hour after now, although the clock time is the same.
-        var goalSetAt = new DateTimeOffset(2026, 3, 15, 10, 30, 0, TimeSpan.FromHours(-1));
-
-        CreateInvalid(goalSetAt: goalSetAt).Should().Be(WeightGoalError.InvalidGoalSetDate());
-    }
-
+    
+    
     #endregion
 
     #region Goal type

@@ -25,11 +25,12 @@ public class WeightGoal : IAuditable, ISoftDeletable
     private WeightGoal() {}
 
     public static Result<WeightGoal> Create(
+        Guid id,
         string fitnessProfileId,
         Weight targetWeight,
         Weight startingWeight,
         GoalType goalType,
-        DateTimeOffset goalSetAt,
+        DateTime goalSetAt,
         DateTime utcNow)
     {
         var validationResult = Validate(targetWeight.Value, startingWeight.Value, goalType, goalSetAt, utcNow); 
@@ -39,11 +40,12 @@ public class WeightGoal : IAuditable, ISoftDeletable
         
         var weightGoal = new WeightGoal
         {
+            Id = id,
             FitnessProfileId = fitnessProfileId,
             TargetWeight = targetWeight,
             StartingWeight = startingWeight,
             GoalType = goalType,
-            GoalSetAt = goalSetAt.UtcDateTime,
+            GoalSetAt = goalSetAt,
             GoalStatus = GoalStatus.InProgress
         };
 
@@ -54,8 +56,8 @@ public class WeightGoal : IAuditable, ISoftDeletable
         decimal targetWeight,
         decimal startingWeight,
         GoalType goalType,
-        DateTimeOffset goalSetAt,
-        DateTimeOffset utcNow)
+        DateTime goalSetAt,
+        DateTime utcNow)
     {
         if(goalSetAt > utcNow)
             return WeightGoalError.InvalidGoalSetDate();
