@@ -19,7 +19,7 @@ public class User : IdentityUser
     public Admin? Admin { get; private set; }
     public Coach? Coach { get; private set; }
     public Client? Client { get; private set; }
-    public FitnessProfile FitnessProfile { get; private set; }
+    public FitnessProfile FitnessProfile { get; private set; } = null!;
 
     private readonly List<RefreshToken> _refreshTokens = [];
     public IReadOnlyCollection<RefreshToken> RefreshTokens => _refreshTokens.AsReadOnly();
@@ -60,7 +60,7 @@ public class User : IdentityUser
         };
 
         attachType(user);
-        FitnessProfile.CreateEmpty(user.Id);
+        user.FitnessProfile = FitnessProfile.CreateEmpty(user);
         return user;
     }
 

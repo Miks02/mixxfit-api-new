@@ -18,11 +18,11 @@ public class FitnessProfile : IAuditable, ISoftDeletable
     
     private FitnessProfile() {}
 
-    public static FitnessProfile CreateEmpty(string userId)
+    public static FitnessProfile CreateEmpty(User user)
     {
         return new FitnessProfile
         {
-            UserId = userId,
+            User = user,
         };
     }
 }
