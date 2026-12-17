@@ -15,6 +15,9 @@ public class SetGoalHandler(
 {
     public async Task<Result<SetGoalResponse>> HandleAsync(SetGoalRequest request, CancellationToken ct = default)
     {
+        if (await context.WeightGoals.AnyAsync(wg => wg.Id == request.Id, ct))
+            return WeightGoalError.AlreadyExists();
+        
         var userId = userProvider.GetUserId();
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         

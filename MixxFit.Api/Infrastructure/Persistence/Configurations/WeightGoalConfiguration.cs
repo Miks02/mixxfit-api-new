@@ -58,6 +58,10 @@ public class WeightGoalConfiguration : IEntityTypeConfiguration<WeightGoal>
         builder.Property(wg => wg.DeactivatedAt)
             .IsRequired(false);
 
+        builder.HasIndex(wg => wg.FitnessProfileId)
+            .IsUnique()
+            .HasFilter("\"GoalStatus\" = 'InProgress' AND \"IsDeleted\" = FALSE");
+        
         builder.HasIndex(wg => wg.GoalStatus);
         builder.HasIndex(wg => wg.GoalSetAt);
         builder.HasIndex(wg => wg.GoalType);

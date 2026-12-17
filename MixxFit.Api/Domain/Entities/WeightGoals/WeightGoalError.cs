@@ -21,4 +21,7 @@ public static class WeightGoalError
     
     public static Error AlreadyDeactivated() =>
         new("WeightGoal.AlreadyDeactivated", "Weight goal is already deactivated.", ErrorType.Conflict);
+    
+    public static Error AlreadyExists() =>
+        new("WeightGoal.AlreadyExists", "Weight goal already exists.", ErrorType.Conflict);
 }
