@@ -25,7 +25,7 @@ public class WeightEntryConfiguration : IEntityTypeConfiguration<WeightEntry>
 
         builder.ComplexProperty(w => w.Weight,
             weight => weight.Property(x => x.Value)
-                .HasColumnName("Weight")
+                .HasColumnName(nameof(WeightEntry.Weight))
                 .HasPrecision(6, 3)
                 .IsRequired());
         

@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217114155_AddWeightEntries";
+    public override string LastMigrationId => "20261217120259_AddWeightGoals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -417,6 +417,63 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("MixxFit.Api.Domain.Entities.WeightGoals.WeightGoal", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("FitnessProfileId")
+                    .IsRequired()
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)");
+
+                b.Property<DateTime>("GoalSetAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("GoalType")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "StartingWeight", "MixxFit.Api.Domain.Entities.WeightGoals.WeightGoal.StartingWeight#Weight", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<decimal>("Value")
+                            .HasPrecision(6, 3)
+                            .HasColumnType("numeric(6,3)")
+                            .HasColumnName("StartingWeight");
+                    });
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "TargetWeight", "MixxFit.Api.Domain.Entities.WeightGoals.WeightGoal.TargetWeight#Weight", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<decimal>("Value")
+                            .HasPrecision(6, 3)
+                            .HasColumnType("numeric(6,3)")
+                            .HasColumnName("TargetWeight");
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("FitnessProfileId");
+
+                b.ToTable("WeightGoals");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
             {
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -524,6 +581,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("MixxFit.Api.Domain.Entities.WeightEntries.WeightEntry", b =>
+            {
+                b.HasOne("MixxFit.Api.Domain.Entities.FitnessProfiles.FitnessProfile", "FitnessProfile")
+                    .WithMany()
+                    .HasForeignKey("FitnessProfileId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("FitnessProfile");
+            });
+
+        modelBuilder.Entity("MixxFit.Api.Domain.Entities.WeightGoals.WeightGoal", b =>
             {
                 b.HasOne("MixxFit.Api.Domain.Entities.FitnessProfiles.FitnessProfile", "FitnessProfile")
                     .WithMany()

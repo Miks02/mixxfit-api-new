@@ -10,6 +10,7 @@ using MixxFit.Api.Domain.Entities.FitnessProfiles;
 using MixxFit.Api.Domain.Entities.RefreshTokens;
 using MixxFit.Api.Domain.Entities.Users;
 using MixxFit.Api.Domain.Entities.WeightEntries;
+using MixxFit.Api.Domain.Entities.WeightGoals;
 
 namespace MixxFit.Api.Infrastructure.Persistence;
 
@@ -21,6 +22,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<FitnessProfile> FitnessProfiles => Set<FitnessProfile>();
     public DbSet<WeightEntry> WeightEntries => Set<WeightEntry>();
+    public DbSet<WeightGoal> WeightGoals => Set<WeightGoal>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
