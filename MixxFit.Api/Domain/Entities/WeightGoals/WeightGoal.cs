@@ -23,6 +23,8 @@ public class WeightGoal : IAuditable, ISoftDeletable
     public bool IsDeleted { get; private set; }
     public DateTime? DeletedAt { get; private set; }
     
+    public uint Version { get; private set; }
+    
     private WeightGoal() {}
 
     public static Result<WeightGoal> Create(

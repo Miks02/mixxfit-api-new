@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217222344_AddPartialUniqueIndexToWeightGoals";
+    public override string LastMigrationId => "20261218111537_AddRowVersioningToWeightGoalAndEntry";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -397,6 +397,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Weight", "MixxFit.Api.Domain.Entities.WeightEntries.WeightEntry.Weight#Weight", b1 =>
                     {
                         b1.IsRequired();
@@ -456,6 +462,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "StartingWeight", "MixxFit.Api.Domain.Entities.WeightGoals.WeightGoal.StartingWeight#Weight", b1 =>
                     {

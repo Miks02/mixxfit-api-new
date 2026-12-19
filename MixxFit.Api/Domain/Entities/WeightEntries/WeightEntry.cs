@@ -18,6 +18,8 @@ public class WeightEntry : IAuditable, ISoftDeletable
     public bool IsDeleted { get; private set; }
     public DateTime? DeletedAt { get; private set; }
     
+    public uint Version { get; private set; }
+    
     private WeightEntry() {}
 
     public static Result<WeightEntry> Create(Guid id, string fitnessProfileId, Weight weight, DateTime measuredAt, DateTime utcNow)

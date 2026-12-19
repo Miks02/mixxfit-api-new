@@ -66,5 +66,8 @@ public class WeightGoalConfiguration : IEntityTypeConfiguration<WeightGoal>
         builder.HasIndex(wg => wg.GoalSetAt);
         builder.HasIndex(wg => wg.GoalType);
 
+        builder.Property(wg => wg.Version)
+            .IsRowVersion();
+
     }
 }

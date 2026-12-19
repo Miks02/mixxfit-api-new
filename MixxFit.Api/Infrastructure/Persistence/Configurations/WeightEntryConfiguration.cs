@@ -31,5 +31,8 @@ public class WeightEntryConfiguration : IEntityTypeConfiguration<WeightEntry>
         
         builder.Property(we => we.MeasuredAt)
             .IsRequired();
+
+        builder.Property(we => we.Version)
+            .IsRowVersion();
     }
 }

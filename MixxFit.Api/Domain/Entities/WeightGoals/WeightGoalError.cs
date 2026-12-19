@@ -24,4 +24,7 @@ public static class WeightGoalError
     
     public static Error AlreadyExists() =>
         new("WeightGoal.AlreadyExists", "Weight goal already exists.", ErrorType.Conflict);
+    
+    public static Error ConcurrencyError() =>
+        new("WeightGoal.ConcurrencyError", "Weight goal has been modified in the meantime. PLease try again.", ErrorType.Conflict);
 }
