@@ -12,7 +12,7 @@ public record Weight : IComparable<Weight>
         if(value < 0)
             return WeightError.NegativeValue();
 
-        return new Weight { Value = value };
+        return Rounded(value);
     }
 
     public static Result<Weight> FromPounds(decimal value)
@@ -20,8 +20,12 @@ public record Weight : IComparable<Weight>
         if(value < 0)
             return WeightError.NegativeValue();
 
-        return new Weight { Value = value * WeightConstants.KilogramsPerPound };
+        return Rounded(value * WeightConstants.KilogramsPerPound);
     }
+
+    // Half away from zero, the same as PostgreSQL numeric.
+    private static Weight Rounded(decimal kilograms)
+        => new() { Value = Math.Round(kilograms, WeightConstants.Scale, MidpointRounding.AwayFromZero) };
 
     public Weight Add(Weight other) => new() { Value = Value + other.Value };
 

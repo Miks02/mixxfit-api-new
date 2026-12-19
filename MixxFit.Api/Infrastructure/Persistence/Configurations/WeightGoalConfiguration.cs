@@ -1,3 +1,4 @@
+using MixxFit.Api.Domain.Entities.ValueObjects.Weights;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MixxFit.Api.Domain.Entities.WeightGoals;
@@ -33,13 +34,13 @@ public class WeightGoalConfiguration : IEntityTypeConfiguration<WeightGoal>
         builder.ComplexProperty(wg => wg.TargetWeight,
             weight => weight.Property(w => w.Value)
                 .HasColumnName(nameof(WeightGoal.TargetWeight))
-                .HasPrecision(6, 3)
+                .HasPrecision(WeightConstants.Precision, WeightConstants.Scale)
                 .IsRequired());
         
         builder.ComplexProperty(wg => wg.StartingWeight,
             weight => weight.Property(w => w.Value)
                 .HasColumnName(nameof(WeightGoal.StartingWeight))
-                .HasPrecision(6, 3)
+                .HasPrecision(WeightConstants.Precision, WeightConstants.Scale)
                 .IsRequired());
 
         builder.Property(wg => wg.GoalType)

@@ -31,13 +31,32 @@ public class WeightTests
 
     #region Creation
 
-    public static TheoryData<decimal> ValidKilograms => [0m, SmallestStep, 0.01m, 82.5m, decimal.MaxValue];
+    public static TheoryData<decimal> ValidKilograms => [0m, 0.001m, 0.01m, 82.5m, 82.125m, decimal.MaxValue];
 
     [Theory]
     [MemberData(nameof(ValidKilograms))]
-    public void FromKilograms_WhenValueIsNotNegative_ShouldKeepExactValue(decimal value)
+    public void FromKilograms_WhenValueHasAtMostScaleDecimals_ShouldKeepExactValue(decimal value)
     {
         Kilograms(value).Value.Should().Be(value);
+    }
+
+    public static TheoryData<decimal, decimal> RoundedKilograms => new()
+    {
+        { SmallestStep, 0m },
+        { 0.0004m, 0m },
+        { 0.0005m, 0.001m },
+        { 80.0004m, 80m },
+        { 80.0005m, 80.001m },
+        { 80.0025m, 80.003m },
+        { 79.9996m, 80m },
+        { 82.4999m, 82.5m }
+    };
+
+    [Theory]
+    [MemberData(nameof(RoundedKilograms))]
+    public void FromKilograms_WhenValueHasMoreDecimalsThanScale_ShouldRoundHalfAwayFromZero(decimal value, decimal expected)
+    {
+        Kilograms(value).Value.Should().Be(expected);
     }
 
     [Theory]
@@ -50,15 +69,15 @@ public class WeightTests
     public static TheoryData<decimal, decimal> PoundsInKilograms => new()
     {
         { 0m, 0m },
-        { 0.01m, 0.0045359237m },
-        { 1m, 0.45359237m },
-        { 100m, 45.359237m },
-        { 220.5m, 100.017117585m }
+        { 0.01m, 0.005m },
+        { 1m, 0.454m },
+        { 100m, 45.359m },
+        { 220.5m, 100.017m }
     };
 
     [Theory]
     [MemberData(nameof(PoundsInKilograms))]
-    public void FromPounds_WhenValueIsNotNegative_ShouldConvertToKilograms(decimal pounds, decimal expectedKilograms)
+    public void FromPounds_WhenValueIsNotNegative_ShouldConvertToRoundedKilograms(decimal pounds, decimal expectedKilograms)
     {
         Pounds(pounds).Value.Should().Be(expectedKilograms);
     }
@@ -104,7 +123,8 @@ public class WeightTests
         { 80m, 0m, 80m },
         { 80m, 80m, 0m },
         { 80m, 79.99m, 0.01m },
-        { 1m, 1m - SmallestStep, SmallestStep },
+        { 1m, 0.999m, 0.001m },
+        { 1m, 1m - SmallestStep, 0m },
         { decimal.MaxValue, decimal.MaxValue, 0m }
     };
 
@@ -118,8 +138,8 @@ public class WeightTests
 
     public static TheoryData<decimal, decimal> NegativeDifferences => new()
     {
-        { 0m, SmallestStep },
-        { 1m - SmallestStep, 1m },
+        { 0m, 0.001m },
+        { 0.999m, 1m },
         { 79.99m, 80m },
         { 0m, decimal.MaxValue }
     };
@@ -154,8 +174,9 @@ public class WeightTests
         { 0m, 0m, 0 },
         { 80m, 80m, 0 },
         { 80m, 80.00m, 0 },
-        { 1m - SmallestStep, 1m, -1 },
-        { 1m, 1m - SmallestStep, 1 },
+        { 0.999m, 1m, -1 },
+        { 1m, 0.999m, 1 },
+        { 1m - SmallestStep, 1m, 0 },
         { 0m, decimal.MaxValue, -1 },
         { decimal.MaxValue, 0m, 1 }
     };

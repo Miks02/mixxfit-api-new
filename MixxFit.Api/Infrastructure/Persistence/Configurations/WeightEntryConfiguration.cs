@@ -1,3 +1,4 @@
+using MixxFit.Api.Domain.Entities.ValueObjects.Weights;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MixxFit.Api.Domain.Entities.WeightEntries;
@@ -26,7 +27,7 @@ public class WeightEntryConfiguration : IEntityTypeConfiguration<WeightEntry>
         builder.ComplexProperty(w => w.Weight,
             weight => weight.Property(x => x.Value)
                 .HasColumnName(nameof(WeightEntry.Weight))
-                .HasPrecision(6, 3)
+                .HasPrecision(WeightConstants.Precision, WeightConstants.Scale)
                 .IsRequired());
         
         builder.Property(we => we.MeasuredAt)
