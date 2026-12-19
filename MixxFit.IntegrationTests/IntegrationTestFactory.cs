@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -37,6 +38,9 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
 
     /// <summary>Emails "sent" by the app; cleared by <see cref="ResetDatabaseAsync"/>.</summary>
     public FakeAuthEmailSender Emails { get; } = new();
+
+    /// <summary>Synchronizes concurrent saves for race tests; disarmed by <see cref="ResetDatabaseAsync"/>.</summary>
+    public SaveChangesBarrier SaveBarrier { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -77,6 +81,8 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
 
             services.RemoveAll<IAuthEmailSender>();
             services.AddSingleton<IAuthEmailSender>(Emails);
+
+            services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(SaveBarrier));
         });
     }
 
@@ -133,6 +139,7 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         Time.SetUtcNow(new DateTimeOffset(now.Ticks - now.Ticks % TimeSpan.TicksPerMinute, TimeSpan.Zero).AddMinutes(1));
 
         Emails.Reset();
+        SaveBarrier.Reset();
         await _respawner.ResetAsync(_connection);
 
         await using var scope = Services.CreateAsyncScope();
