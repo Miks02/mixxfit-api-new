@@ -5,6 +5,8 @@ using MixxFit.Api.Domain.Entities.ValueObjects.Weights;
 using MixxFit.Api.Domain.Entities.WeightEntries;
 using MixxFit.Api.Domain.Entities.WeightGoals;
 using MixxFit.Api.Infrastructure.Persistence;
+using MixxFit.Api.Infrastructure.Persistence.Constants;
+using MixxFit.Api.Infrastructure.Persistence.Extensions;
 
 namespace MixxFit.Api.Features.WeightTracking.Goals.SetGoal;
 
@@ -15,15 +17,27 @@ public class SetGoalHandler(
 {
     public async Task<Result<SetGoalResponse>> HandleAsync(SetGoalRequest request, CancellationToken ct = default)
     {
-        if (await context.WeightGoals.AnyAsync(wg => wg.Id == request.Id, ct))
-            return WeightGoalError.AlreadyExists();
-        
         var userId = userProvider.GetUserId();
-        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         
+        var existingGoal = await context.WeightGoals
+            .Where(wg => wg.FitnessProfileId == userId && wg.Id == request.Id)
+            .Select(SetGoalResponse.Projection)
+            .FirstOrDefaultAsync(ct);
+
+        if (existingGoal is not null) 
+            return existingGoal;
+        
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var goalSetAt = request.GoalSetAt.UtcDateTime;
+        var oldestAcceptedMeasurement = goalSetAt.AddDays(-WeightGoalConstants.StartingWeightMaxAgeInDays);
+
+        // The window is anchored to the goal, not to the arrival time: an offline request may arrive days later.
         var startingWeight = await context.WeightEntries
-            .Where(wg => wg.FitnessProfileId == userId)
-            .OrderByDescending(wg => wg.MeasuredAt)
+            .Where(we => we.FitnessProfileId == userId &&
+                         we.MeasuredAt <= goalSetAt &&
+                         we.MeasuredAt > oldestAcceptedMeasurement)
+            .OrderByDescending(we => we.MeasuredAt)
+            .ThenByDescending(we => we.CreatedAt)
             .Select(we => we.Weight)
             .FirstOrDefaultAsync(ct);
 
@@ -35,7 +49,7 @@ public class SetGoalHandler(
                 return weightResult.GetErrorOrThrow();
 
             var startingWeightResult = WeightEntry.Create(request.StartingWeight.Id, userId, start,
-                request.GoalSetAt.UtcDateTime, utcNow);
+                goalSetAt, utcNow);
             
             if (startingWeightResult is not WeightEntry current)
                 return startingWeightResult.GetErrorOrThrow();
@@ -57,7 +71,7 @@ public class SetGoalHandler(
             target,
             startingWeight,
             request.GoalType,
-            request.GoalSetAt.UtcDateTime,
+            goalSetAt,
             utcNow);
         
         if (newWeightGoalResult is not WeightGoal goal)
@@ -70,21 +84,36 @@ public class SetGoalHandler(
 
         if (latestActiveGoal is not null)
         {
-            var deactivationResult = latestActiveGoal.Deactivate(request.GoalSetAt.UtcDateTime);
+            if (latestActiveGoal.Id == request.Id)
+                return SetGoalResponse.MapToResponse(latestActiveGoal);
+            
+            var deactivationResult = latestActiveGoal.Deactivate(goalSetAt);
             if(deactivationResult is not Updated)
                 return deactivationResult.GetErrorOrThrow();
         }
         
         context.WeightGoals.Add(goal);
-        await context.SaveChangesAsync(ct);
         
-        return new SetGoalResponse
+        try
         {
-            Id = goal.Id,
-            TargetWeight = goal.TargetWeight.Value,
-            StartingWeight = goal.StartingWeight.Value,
-            GoalSetAt = goal.GoalSetAt,
-            GoalType = goal.GoalType
-        };
+            await context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException ||
+                                           ex.IsUniqueViolation(WeightGoalDbConstants.PrimaryKey) ||
+                                           ex.IsUniqueViolation(WeightGoalDbConstants.IndexOneActivePerProfile) || 
+                                           ex.IsUniqueViolation(WeightEntryDbConstants.PrimaryKey))
+        {
+            var existing = await context.WeightGoals
+                .Where(wg => wg.FitnessProfileId == userId && wg.Id == request.Id)
+                .Select(SetGoalResponse.Projection)
+                .FirstOrDefaultAsync(ct);
+
+            if (existing is not null)
+                return existing;
+
+            return WeightGoalError.ConcurrencyError();
+        }
+        
+        return SetGoalResponse.MapToResponse(goal);
     }
 }
