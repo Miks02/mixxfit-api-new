@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MixxFit.Api.Domain.Entities.WeightGoals;
+using MixxFit.Api.Infrastructure.Persistence.Constants;
 
 namespace MixxFit.Api.Infrastructure.Persistence.Configurations;
 
@@ -10,7 +11,7 @@ public class WeightGoalConfiguration : IEntityTypeConfiguration<WeightGoal>
     {
         builder.ToTable(t =>
         {
-            t.HasCheckConstraint($"CK_{nameof(WeightGoal)}_TargetWeightByGoalType",
+            t.HasCheckConstraint(WeightGoalDbConstants.ConstraintTargetWeightPerGoalType,
                 FormattableString.Invariant($"""
                     ("GoalType" = '{nameof(GoalType.Lose)}' AND "TargetWeight" < "StartingWeight")
                     OR ("GoalType" = '{nameof(GoalType.Gain)}' AND "TargetWeight" > "StartingWeight")
@@ -58,7 +59,7 @@ public class WeightGoalConfiguration : IEntityTypeConfiguration<WeightGoal>
         builder.Property(wg => wg.DeactivatedAt)
             .IsRequired(false);
 
-        builder.HasIndex(wg => wg.FitnessProfileId)
+        builder.HasIndex(wg => wg.FitnessProfileId, WeightGoalDbConstants.IndexOneActivePerProfile)
             .IsUnique()
             .HasFilter("\"GoalStatus\" = 'InProgress' AND \"IsDeleted\" = FALSE");
         

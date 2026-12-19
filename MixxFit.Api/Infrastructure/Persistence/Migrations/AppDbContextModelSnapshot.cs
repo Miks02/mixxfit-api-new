@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218111537_AddRowVersioningToWeightGoalAndEntry";
+    public override string LastMigrationId => "20261219105159_AddANameForUniquePartialIndexInWeightGoals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -491,19 +491,19 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("FitnessProfileId")
-                    .IsUnique()
-                    .HasFilter("\"GoalStatus\" = 'InProgress' AND \"IsDeleted\" = FALSE");
-
                 b.HasIndex("GoalSetAt");
 
                 b.HasIndex("GoalStatus");
 
                 b.HasIndex("GoalType");
 
+                b.HasIndex(new[] { "FitnessProfileId" }, "IX_WeightGoal_OneActivePerProfile")
+                    .IsUnique()
+                    .HasFilter("\"GoalStatus\" = 'InProgress' AND \"IsDeleted\" = FALSE");
+
                 b.ToTable("WeightGoals", t =>
                     {
-                        t.HasCheckConstraint("CK_WeightGoal_TargetWeightByGoalType", "(\"GoalType\" = 'Lose' AND \"TargetWeight\" < \"StartingWeight\")\nOR (\"GoalType\" = 'Gain' AND \"TargetWeight\" > \"StartingWeight\")\nOR (\"GoalType\" = 'Maintain'\n    AND ABS(\"TargetWeight\" - \"StartingWeight\") <= \"StartingWeight\" * 0.025)");
+                        t.HasCheckConstraint("CK_WeightGoal_TargetWeightPerGoalType", "(\"GoalType\" = 'Lose' AND \"TargetWeight\" < \"StartingWeight\")\nOR (\"GoalType\" = 'Gain' AND \"TargetWeight\" > \"StartingWeight\")\nOR (\"GoalType\" = 'Maintain'\n    AND ABS(\"TargetWeight\" - \"StartingWeight\") <= \"StartingWeight\" * 0.025)");
                     });
             });
 
