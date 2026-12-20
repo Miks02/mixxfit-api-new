@@ -101,7 +101,8 @@ public class SetGoalHandler(
         catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException ||
                                            ex.IsUniqueViolation(WeightGoalDbConstants.PrimaryKey) ||
                                            ex.IsUniqueViolation(WeightGoalDbConstants.IndexOneActivePerProfile) || 
-                                           ex.IsUniqueViolation(WeightEntryDbConstants.PrimaryKey))
+                                           ex.IsUniqueViolation(WeightEntryDbConstants.PrimaryKey) ||
+                                           ex.IsUniqueViolation(WeightEntryDbConstants.IndexOnePerDay))
         {
             var existing = await context.WeightGoals
                 .Where(wg => wg.FitnessProfileId == userId && wg.Id == request.Id)

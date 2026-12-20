@@ -564,7 +564,8 @@ public class SetGoalTests(IntegrationTestFactory factory) : IClassFixture<Integr
         var (client, _) = await factory.CreateAdminMobileClientAsync();
         var admin = await factory.GetUserAsync(TestConstants.AdminEmail);
         var request = CreateRequest(target: 70, start: 80) with { GoalSetAt = factory.Time.GetUtcNow().AddDays(-2) };
-        await AddEntryAsync(admin.Id, ExistingWeight, request.GoalSetAt.UtcDateTime.AddMicroseconds(1));
+        // The next day: a later measurement on the goal's own day would break the one entry per day rule.
+        await AddEntryAsync(admin.Id, ExistingWeight, request.GoalSetAt.UtcDateTime.AddDays(1));
 
         var result = await SetGoalAsync(client, request);
 
@@ -599,19 +600,30 @@ public class SetGoalTests(IntegrationTestFactory factory) : IClassFixture<Integr
     }
 
     [Fact]
-    public async Task SetGoal_WithMeasurementsAtSameTime_ShouldUseLatestCreated()
+    public async Task SetGoal_WithDeletedMeasurement_ShouldIgnoreItAndUseLatestActiveOne()
     {
         var (client, _) = await factory.CreateAdminMobileClientAsync();
         var admin = await factory.GetUserAsync(TestConstants.AdminEmail);
         var request = CreateRequest(target: 70, start: 80);
-        var measuredAt = request.GoalSetAt.UtcDateTime.AddHours(-1);
-        await AddEntryAsync(admin.Id, 76, measuredAt);
-        factory.Time.Advance(TimeSpan.FromMinutes(1));
-        await AddEntryAsync(admin.Id, ExistingWeight, measuredAt);
+        var older = await AddEntryAsync(admin.Id, ExistingWeight, request.GoalSetAt.UtcDateTime.AddDays(-2));
+        var deleted = await AddEntryAsync(admin.Id, 76, request.GoalSetAt.UtcDateTime.AddHours(-1));
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var now = factory.Time.GetUtcNow().UtcDateTime;
+            await db.WeightEntries.Where(e => e.Id == deleted.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(e => e.IsDeleted, true)
+                .SetProperty(e => e.DeletedAt, now), TestContext.Current.CancellationToken);
+        }
 
         var result = await SetGoalAsync(client, request);
 
         result.Response.StatusCode.Should().Be(HttpStatusCode.Created);
         result.Data!.StartingWeight.Should().Be(ExistingWeight);
+        var (goals, entries) = await ReadStateAsync();
+        goals.Should().ContainSingle().Which.StartingWeight.Value.Should().Be(ExistingWeight);
+        entries.Should().HaveCount(2).And.NotContain(e => e.Id == request.StartingWeight.Id);
+        entries.Should().ContainSingle(e => e.Id == older.Id).Which.IsDeleted.Should().BeFalse();
     }
 }
