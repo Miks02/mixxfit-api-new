@@ -1,5 +1,4 @@
 using FluentValidation;
-using MixxFit.Api.Common.Interfaces;
 
 namespace MixxFit.Api.Features.WeightTracking.Goals.SetGoal;
 
@@ -7,8 +6,6 @@ public class SetGoalValidator : AbstractValidator<SetGoalRequest>
 {
     public SetGoalValidator(TimeProvider timeProvider)
     {
-        var today = timeProvider.GetUtcNow();
-        
         RuleFor(x => x.Id)
             .NotEmpty()
             .WithMessage("Identifier is required for weight goal.");
@@ -38,7 +35,7 @@ public class SetGoalValidator : AbstractValidator<SetGoalRequest>
         RuleFor(x => x.GoalSetAt)
             .NotEmpty()
             .WithMessage("Goal set date is required.")
-            .LessThanOrEqualTo(today)
+            .LessThanOrEqualTo(_ => timeProvider.GetUtcNow())
             .WithMessage("Goal set date cannot be in the future.");
         
         
