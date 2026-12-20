@@ -12,4 +12,7 @@ public static class WeightEntryError
     
     public static Error ConcurrencyError()
         => new("WeightEntry.ConcurrencyError", "There was a concurrency violation while modifying the state of the weight entry.", ErrorType.Conflict);
+    
+    public static Error AlreadyDeleted()
+        => new("WeightEntry.AlreadyDeleted", "The weight entry has already been deleted.", ErrorType.Conflict);
 }

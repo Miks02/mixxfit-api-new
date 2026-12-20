@@ -37,6 +37,16 @@ public class WeightEntry : IAuditable, ISoftDeletable
         };
     }
 
+    public Result<Deleted> Delete(DateTime utcNow)
+    {
+        if(IsDeleted)
+            return WeightEntryError.ConcurrencyError();
+
+        IsDeleted = true;
+        DeletedAt = utcNow;
+        return new Deleted();
+    }
+
     private static Result<Validated> Validate(decimal weight, DateTime measuredAt, DateTime utcNow)
     {
         if(weight < WeightConstants.MinimumBodyWeight)
