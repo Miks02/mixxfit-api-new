@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219105159_AddANameForUniquePartialIndexInWeightGoals";
+    public override string LastMigrationId => "20261220121240_AddIndexToWeightEntryForOneActivePerDay";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -394,6 +394,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("MeasuredAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<DateOnly>("MeasuredDate")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("date")
+                    .HasComputedColumnSql("(\"MeasuredAt\" AT TIME ZONE 'UTC')::date", true);
+
                 b.Property<DateTime?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -415,7 +420,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("FitnessProfileId");
+                b.HasIndex("FitnessProfileId", "MeasuredDate")
+                    .IsUnique()
+                    .HasDatabaseName("IX_WeightEntries_OnePerDay")
+                    .HasFilter("\"IsDeleted\" = FALSE");
 
                 b.ToTable("WeightEntries", t =>
                     {
