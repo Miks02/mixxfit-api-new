@@ -67,6 +67,7 @@ public class WeightGoalTests
 
         var goal = CreateValid(targetWeight: 75m, startingWeight: 80m, goalType: GoalType.Lose, goalSetAt: goalSetAt);
 
+        goal.Id.Should().Be(_id);
         goal.FitnessProfileId.Should().Be(FitnessProfileId);
         goal.TargetWeight.Should().Be(Kilograms(75m));
         goal.StartingWeight.Should().Be(Kilograms(80m));
@@ -81,6 +82,7 @@ public class WeightGoalTests
 
         goal.GoalStatus.Should().Be(GoalStatus.InProgress);
         goal.GoalReachedAt.Should().BeNull();
+        goal.DeactivatedAt.Should().BeNull();
         goal.IsDeleted.Should().BeFalse();
         goal.DeletedAt.Should().BeNull();
     }
@@ -92,8 +94,27 @@ public class WeightGoalTests
     public static TheoryData<TimeSpan> NotFutureOffsets => [TimeSpan.Zero, -TimeSpan.FromTicks(1), -TimeSpan.FromDays(365)];
 
     public static TheoryData<TimeSpan> FutureOffsets => [TimeSpan.FromTicks(1), TimeSpan.FromSeconds(1), TimeSpan.FromDays(1)];
-    
-    
+
+    [Theory]
+    [MemberData(nameof(NotFutureOffsets))]
+    public void Create_WhenGoalSetAtIsNotInFuture_ShouldSucceed(TimeSpan offset)
+    {
+        CreateValid(goalSetAt: UtcNow + offset).GoalSetAt.Should().Be(UtcNow + offset);
+    }
+
+    [Theory]
+    [MemberData(nameof(FutureOffsets))]
+    public void Create_WhenGoalSetAtIsInFuture_ShouldReturnInvalidGoalSetDate(TimeSpan offset)
+    {
+        CreateInvalid(goalSetAt: UtcNow + offset).Should().Be(WeightGoalError.InvalidGoalSetDate());
+    }
+
+    [Fact]
+    public void Create_WhenGoalSetAtIsInFutureAndWeightsAreInvalid_ShouldReturnInvalidGoalSetDate()
+    {
+        CreateInvalid(80m, 80m, GoalType.Lose, UtcNow.AddTicks(1)).Should().Be(WeightGoalError.InvalidGoalSetDate());
+    }
+
     #endregion
 
     #region Goal type
@@ -191,6 +212,211 @@ public class WeightGoalTests
     public void Create_WhenMaintainingAndTargetIsOutsideTolerance_ShouldReturnMaintainTargetOutOfRange(decimal target, decimal start)
     {
         CreateInvalid(target, start, GoalType.Maintain).Should().Be(WeightGoalError.MaintainTargetOutOfRange());
+    }
+
+    #endregion
+
+    #region Deactivate
+
+    [Fact]
+    public void Deactivate_WhenInProgress_ShouldSetInactiveAndDeactivatedAt()
+    {
+        var goal = CreateValid();
+        var deactivatedAt = UtcNow.AddHours(1);
+
+        var result = goal.Deactivate(deactivatedAt);
+
+        result.Value.Should().BeOfType<Updated>();
+        goal.GoalStatus.Should().Be(GoalStatus.Inactive);
+        goal.DeactivatedAt.Should().Be(deactivatedAt);
+    }
+
+    [Fact]
+    public void Deactivate_WhenAlreadyInactive_ShouldReturnAlreadyDeactivatedAndKeepFirstDate()
+    {
+        var goal = CreateValid();
+        var firstDeactivation = UtcNow.AddHours(1);
+        goal.Deactivate(firstDeactivation);
+
+        var result = goal.Deactivate(UtcNow.AddHours(2));
+
+        result.Value.Should().Be(WeightGoalError.AlreadyDeactivated());
+        goal.GoalStatus.Should().Be(GoalStatus.Inactive);
+        goal.DeactivatedAt.Should().Be(firstDeactivation);
+    }
+
+    [Fact]
+    public void Deactivate_WhenReached_ShouldReturnAlreadyCompletedAndKeepReachedState()
+    {
+        var goal = CreateValid(targetWeight: 75m, startingWeight: 80m, goalType: GoalType.Lose);
+        var reachedAt = UtcNow.AddDays(10);
+        goal.ResolveCompletionStatus(Kilograms(75m), reachedAt);
+
+        var result = goal.Deactivate(UtcNow.AddDays(20));
+
+        result.Value.Should().Be(WeightGoalError.AlreadyCompleted());
+        goal.GoalStatus.Should().Be(GoalStatus.Reached);
+        goal.GoalReachedAt.Should().Be(reachedAt);
+        goal.DeactivatedAt.Should().BeNull();
+    }
+
+    #endregion
+
+    #region Completion
+
+    private static bool ResolveValid(WeightGoal goal, decimal weight, DateTime measuredAt)
+        => goal.ResolveCompletionStatus(Kilograms(weight), measuredAt) switch
+        {
+            bool reached => reached,
+            Error error => throw new XunitException($"Expected a completion status, but got error '{error.Code}'.")
+        };
+
+    private static void ShouldBeReachedAt(WeightGoal goal, DateTime measuredAt)
+    {
+        goal.GoalStatus.Should().Be(GoalStatus.Reached);
+        goal.GoalReachedAt.Should().Be(measuredAt);
+    }
+
+    private static void ShouldStillBeInProgress(WeightGoal goal)
+    {
+        goal.GoalStatus.Should().Be(GoalStatus.InProgress);
+        goal.GoalReachedAt.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(75)]
+    [InlineData(75 - 0.001)]
+    [InlineData(60)]
+    public void ResolveCompletionStatus_WhenLosingAndWeightIsAtOrBelowTarget_ShouldMarkReached(double weight)
+    {
+        var goal = CreateValid(targetWeight: 75m, startingWeight: 80m, goalType: GoalType.Lose);
+        var measuredAt = UtcNow.AddDays(10);
+
+        ResolveValid(goal, (decimal)weight, measuredAt).Should().BeTrue();
+
+        ShouldBeReachedAt(goal, measuredAt);
+    }
+
+    [Theory]
+    [InlineData(75 + 0.001)]
+    [InlineData(80)]
+    [InlineData(90)]
+    public void ResolveCompletionStatus_WhenLosingAndWeightIsAboveTarget_ShouldReturnFalse(double weight)
+    {
+        var goal = CreateValid(targetWeight: 75m, startingWeight: 80m, goalType: GoalType.Lose);
+
+        ResolveValid(goal, (decimal)weight, UtcNow.AddDays(10)).Should().BeFalse();
+
+        ShouldStillBeInProgress(goal);
+    }
+
+    [Theory]
+    [InlineData(85)]
+    [InlineData(85 + 0.001)]
+    [InlineData(100)]
+    public void ResolveCompletionStatus_WhenGainingAndWeightIsAtOrAboveTarget_ShouldMarkReached(double weight)
+    {
+        var goal = CreateValid(targetWeight: 85m, startingWeight: 80m, goalType: GoalType.Gain);
+        var measuredAt = UtcNow.AddDays(10);
+
+        ResolveValid(goal, (decimal)weight, measuredAt).Should().BeTrue();
+
+        ShouldBeReachedAt(goal, measuredAt);
+    }
+
+    [Theory]
+    [InlineData(85 - 0.001)]
+    [InlineData(80)]
+    [InlineData(70)]
+    public void ResolveCompletionStatus_WhenGainingAndWeightIsBelowTarget_ShouldReturnFalse(double weight)
+    {
+        var goal = CreateValid(targetWeight: 85m, startingWeight: 80m, goalType: GoalType.Gain);
+
+        ResolveValid(goal, (decimal)weight, UtcNow.AddDays(10)).Should().BeFalse();
+
+        ShouldStillBeInProgress(goal);
+    }
+
+    [Theory]
+    [InlineData(80)]
+    [InlineData(79)]
+    [InlineData(81)]
+    [InlineData(60)]
+    [InlineData(100)]
+    public void ResolveCompletionStatus_WhenMaintaining_ShouldNeverMarkReached(double weight)
+    {
+        var goal = CreateValid(targetWeight: 80m, startingWeight: 80m, goalType: GoalType.Maintain);
+
+        ResolveValid(goal, (decimal)weight, UtcNow.AddDays(10)).Should().BeFalse();
+
+        ShouldStillBeInProgress(goal);
+    }
+
+    [Theory]
+    [InlineData(GoalType.Lose, 75)]
+    [InlineData(GoalType.Gain, 85)]
+    public void ResolveCompletionStatus_WhenMeasuredOneTickBeforeGoalSetAt_ShouldReturnFalse(GoalType goalType, int target)
+    {
+        var goal = CreateValid(targetWeight: target, startingWeight: 80m, goalType: goalType, goalSetAt: UtcNow.AddDays(-1));
+
+        ResolveValid(goal, target, goal.GoalSetAt.AddTicks(-1)).Should().BeFalse();
+
+        ShouldStillBeInProgress(goal);
+    }
+
+    [Theory]
+    [InlineData(GoalType.Lose, 75)]
+    [InlineData(GoalType.Gain, 85)]
+    public void ResolveCompletionStatus_WhenMeasuredExactlyAtGoalSetAt_ShouldMarkReached(GoalType goalType, int target)
+    {
+        var goal = CreateValid(targetWeight: target, startingWeight: 80m, goalType: goalType, goalSetAt: UtcNow.AddDays(-1));
+
+        ResolveValid(goal, target, goal.GoalSetAt).Should().BeTrue();
+
+        ShouldBeReachedAt(goal, goal.GoalSetAt);
+    }
+
+    [Fact]
+    public void ResolveCompletionStatus_WhenAlreadyReached_ShouldReturnAlreadyCompletedAndKeepFirstReachedAt()
+    {
+        var goal = CreateValid(targetWeight: 75m, startingWeight: 80m, goalType: GoalType.Lose);
+        var firstReachedAt = UtcNow.AddDays(10);
+        ResolveValid(goal, 75m, firstReachedAt);
+
+        var result = goal.ResolveCompletionStatus(Kilograms(70m), UtcNow.AddDays(20));
+
+        result.Value.Should().Be(WeightGoalError.AlreadyCompleted());
+        ShouldBeReachedAt(goal, firstReachedAt);
+    }
+
+    [Fact]
+    public void ResolveCompletionStatus_WhenNotReachedFirst_ShouldStillMarkReachedLater()
+    {
+        var goal = CreateValid(targetWeight: 75m, startingWeight: 80m, goalType: GoalType.Lose);
+        var reachedAt = UtcNow.AddDays(20);
+
+        ResolveValid(goal, 78m, UtcNow.AddDays(10)).Should().BeFalse();
+        ResolveValid(goal, 74m, reachedAt).Should().BeTrue();
+
+        ShouldBeReachedAt(goal, reachedAt);
+    }
+
+    [Theory]
+    [InlineData(GoalType.Lose, 75)]
+    [InlineData(GoalType.Gain, 85)]
+    [InlineData(GoalType.Maintain, 80)]
+    public void ResolveCompletionStatus_WhenDeactivated_ShouldReturnAlreadyDeactivatedAndStayInactive(GoalType goalType, int target)
+    {
+        var goal = CreateValid(targetWeight: target, startingWeight: 80m, goalType: goalType);
+        var deactivatedAt = UtcNow.AddDays(1);
+        goal.Deactivate(deactivatedAt);
+
+        var result = goal.ResolveCompletionStatus(Kilograms(target), UtcNow.AddDays(10));
+
+        result.Value.Should().Be(WeightGoalError.AlreadyDeactivated());
+        goal.GoalStatus.Should().Be(GoalStatus.Inactive);
+        goal.GoalReachedAt.Should().BeNull();
+        goal.DeactivatedAt.Should().Be(deactivatedAt);
     }
 
     #endregion

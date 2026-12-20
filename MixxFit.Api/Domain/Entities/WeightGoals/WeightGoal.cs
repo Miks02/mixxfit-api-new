@@ -57,6 +57,9 @@ public class WeightGoal : IAuditable, ISoftDeletable
 
     public Result<Updated> Deactivate(DateTime deactivatedAt)
     {
+        if(GoalStatus == GoalStatus.Reached)
+            return WeightGoalError.AlreadyCompleted();
+        
         if(GoalStatus == GoalStatus.Inactive)
             return WeightGoalError.AlreadyDeactivated();
         
@@ -64,6 +67,40 @@ public class WeightGoal : IAuditable, ISoftDeletable
         GoalStatus = GoalStatus.Inactive;
 
         return new Updated();
+    }
+    
+    public Result<bool> ResolveCompletionStatus(Weight weight, DateTime weightMeasuredAt)
+    {
+        if(GoalStatus == GoalStatus.Reached)
+            return WeightGoalError.AlreadyCompleted();
+        
+        if(GoalStatus == GoalStatus.Inactive)
+            return WeightGoalError.AlreadyDeactivated();
+
+        if (!ValidateCompletion(weight, weightMeasuredAt))
+            return false;
+
+        GoalStatus = GoalStatus.Reached;
+        GoalReachedAt = weightMeasuredAt;
+
+        return true;
+    }
+
+    private bool ValidateCompletion(Weight weight, DateTime weightMeasuredAt)
+    {
+        if (GoalType == GoalType.Maintain || IsDeleted)
+            return false;
+
+        if (weightMeasuredAt < GoalSetAt)
+            return false;
+        
+        if(GoalType == GoalType.Lose && weight > TargetWeight)
+            return false;
+        
+        if(GoalType == GoalType.Gain && weight < TargetWeight)
+            return false;
+
+        return true;
     }
 
     private static Result<Validated> Validate(
