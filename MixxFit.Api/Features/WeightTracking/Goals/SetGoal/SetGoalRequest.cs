@@ -14,5 +14,6 @@ public record SetGoalRequest
     {
         public Guid Id { get; init; }
         public decimal Weight { get; init; }
+        public string? Note { get; init; }
     }
 };

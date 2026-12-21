@@ -104,7 +104,7 @@ public class SetGoalTests(IntegrationTestFactory factory) : IClassFixture<Integr
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var now = factory.Time.GetUtcNow().UtcDateTime;
             if (Weight.FromKilograms(77) is not Weight weight ||
-                WeightEntry.Create(Guid.NewGuid(), admin.Id, weight, now.AddDays(-2), now) is not WeightEntry entry)
+                WeightEntry.Create(Guid.NewGuid(), admin.Id, weight, null, now.AddDays(-2), now) is not WeightEntry entry)
                 throw new InvalidOperationException();
 
             db.WeightEntries.Add(entry);
@@ -506,7 +506,7 @@ public class SetGoalTests(IntegrationTestFactory factory) : IClassFixture<Integr
     {
         var now = factory.Time.GetUtcNow().UtcDateTime;
         if (Weight.FromKilograms(kilograms) is not Weight weight ||
-            WeightEntry.Create(Guid.NewGuid(), userId, weight, measuredAt, now) is not WeightEntry entry)
+            WeightEntry.Create(Guid.NewGuid(), userId, weight, null, measuredAt, now) is not WeightEntry entry)
             throw new InvalidOperationException("Invalid test weight entry.");
 
         await using var scope = factory.Services.CreateAsyncScope();

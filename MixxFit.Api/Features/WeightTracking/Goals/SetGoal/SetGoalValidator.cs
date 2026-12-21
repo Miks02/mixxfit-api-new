@@ -1,4 +1,5 @@
 using FluentValidation;
+using MixxFit.Api.Domain.Entities.WeightEntries;
 
 namespace MixxFit.Api.Features.WeightTracking.Goals.SetGoal;
 
@@ -19,6 +20,10 @@ public class SetGoalValidator : AbstractValidator<SetGoalRequest>
             .WithMessage("Starting weight is required.")
             .GreaterThanOrEqualTo(0)
             .WithMessage("Starting weight must be greater than or equal to zero.");
+
+        RuleFor(x => x.StartingWeight.Note)
+            .MaximumLength(WeightEntryConstants.MaxNoteLength)
+            .WithMessage($"Starting weight note must not exceed {WeightEntryConstants.MaxNoteLength} characters.");
         
         RuleFor(x => x.TargetWeight)
             .NotEmpty()

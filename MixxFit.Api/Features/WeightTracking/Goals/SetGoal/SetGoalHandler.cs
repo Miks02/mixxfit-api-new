@@ -49,7 +49,7 @@ public class SetGoalHandler(
                 return weightResult.GetErrorOrThrow();
 
             var startingWeightResult = WeightEntry.Create(request.StartingWeight.Id, userId, start,
-                goalSetAt, utcNow);
+                request.StartingWeight.Note, goalSetAt, utcNow);
             
             if (startingWeightResult is not WeightEntry current)
                 return startingWeightResult.GetErrorOrThrow();

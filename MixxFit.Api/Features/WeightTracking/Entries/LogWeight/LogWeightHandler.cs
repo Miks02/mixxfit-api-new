@@ -58,6 +58,7 @@ public class LogWeightHandler(
             request.Id,
             userId,
             newWeight,
+            request.Note,
             measuredAt,
             utcNow);
 
@@ -113,7 +114,8 @@ public class LogWeightHandler(
     {
         if (existing.Id == request.Id &&
             existing.MeasuredAt.Date == request.MeasuredAt.UtcDateTime.Date &&
-            existing.Weight == request.Weight)
+            existing.Weight == request.Weight &&
+            existing.Note == WeightEntry.NormalizeNote(request.Note))
         {
             return existing;
         }

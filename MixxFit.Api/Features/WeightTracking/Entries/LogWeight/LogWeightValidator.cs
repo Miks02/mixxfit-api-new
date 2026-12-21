@@ -1,6 +1,7 @@
 using FluentValidation;
 using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Domain.Entities.ValueObjects.Weights;
+using MixxFit.Api.Domain.Entities.WeightEntries;
 
 namespace MixxFit.Api.Features.WeightTracking.Entries.LogWeight;
 
@@ -25,5 +26,9 @@ public class LogWeightValidator : AbstractValidator<LogWeightRequest>
             .WithMessage("Measured at is required.")
             .LessThanOrEqualTo(_ => timeProvider.GetUtcNow())
             .WithMessage("Measured at must be less than or equal to the current time.");
+
+        RuleFor(x => x.Note)
+            .MaximumLength(WeightEntryConstants.MaxNoteLength)
+            .WithMessage($"Note must not exceed {WeightEntryConstants.MaxNoteLength} characters.");
     }
 }

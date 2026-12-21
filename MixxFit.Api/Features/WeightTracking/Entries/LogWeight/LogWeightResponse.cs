@@ -8,6 +8,7 @@ public record LogWeightResponse
     public Guid Id { get; init; }
     public decimal Weight { get; init; }
     public DateTime MeasuredAt { get; init; }
+    public string? Note { get; init; }
     public uint Version { get; init; }
     public bool CompletedGoal { get; init; }
     public Guid? CompletedGoalId { get; init; }
@@ -19,6 +20,7 @@ public record LogWeightResponse
             Id = we.Id,
             Weight = we.Weight.Value,
             MeasuredAt = we.MeasuredAt,
+            Note = we.Note,
             Version = we.Version,
             CompletedGoal = completedGoalId is not null,
             CompletedGoalId = completedGoalId
@@ -31,6 +33,7 @@ public record LogWeightResponse
             Id = we.Id,
             Weight = we.Weight.Value,
             MeasuredAt = we.MeasuredAt,
+            Note = we.Note,
             Version = we.Version
         };
     
