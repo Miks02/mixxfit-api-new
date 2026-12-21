@@ -22,12 +22,6 @@ public class WeightEntryConfiguration : IEntityTypeConfiguration<WeightEntry>
             .HasForeignKey(we => we.FitnessProfileId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(we => we.WeightGoal)
-            .WithMany()
-            .HasForeignKey(we => we.WeightGoalId)
-            .IsRequired(false)
-            .OnDelete(DeleteBehavior.SetNull);
-
         builder.Property(we => we.FitnessProfileId)
             .HasMaxLength(36);
 
