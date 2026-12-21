@@ -9,6 +9,7 @@ public class WeightEntry : IAuditable, ISoftDeletable
     public Guid Id { get; private set; }
     public Weight Weight { get; private set; } = null!;
     public DateTime MeasuredAt { get; private set; }
+    public string? Note { get; private set; }
     
     public FitnessProfile FitnessProfile { get; private set; } = null!;
     public string FitnessProfileId { get; private set; } = null!;
@@ -22,9 +23,11 @@ public class WeightEntry : IAuditable, ISoftDeletable
     
     private WeightEntry() {}
 
-    public static Result<WeightEntry> Create(Guid id, string fitnessProfileId, Weight weight, DateTime measuredAt, DateTime utcNow)
+    public static Result<WeightEntry> Create(Guid id, string fitnessProfileId, Weight weight, string? note, DateTime measuredAt, DateTime utcNow)
     {
-        var validationResult = Validate(weight.Value, measuredAt, utcNow);
+        var normalizedNote = NormalizeNote(note);
+
+        var validationResult = Validate(weight.Value, normalizedNote, measuredAt, utcNow);
         if (validationResult is not Validated)
             return validationResult.GetErrorOrThrow();
 
@@ -34,6 +37,7 @@ public class WeightEntry : IAuditable, ISoftDeletable
             FitnessProfileId = fitnessProfileId,
             Weight = weight,
             MeasuredAt = measuredAt,
+            Note = normalizedNote,
         };
     }
     
@@ -47,7 +51,10 @@ public class WeightEntry : IAuditable, ISoftDeletable
         return new Deleted();
     }
 
-    private static Result<Validated> Validate(decimal weight, DateTime measuredAt, DateTime utcNow)
+    public static string? NormalizeNote(string? note)
+        => string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+
+    private static Result<Validated> Validate(decimal weight, string? note, DateTime measuredAt, DateTime utcNow)
     {
         if(weight < WeightConstants.MinimumBodyWeight)
             return WeightError.MinBodyWeightExceeded(); 
@@ -57,6 +64,9 @@ public class WeightEntry : IAuditable, ISoftDeletable
         
         if(measuredAt > utcNow)
             return WeightError.MeasuredAtInFuture();
+
+        if(note?.Length > WeightEntryConstants.MaxNoteLength)
+            return WeightEntryError.NoteTooLong();
         
         return new Validated();
     } 

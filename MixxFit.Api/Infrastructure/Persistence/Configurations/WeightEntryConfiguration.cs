@@ -34,6 +34,10 @@ public class WeightEntryConfiguration : IEntityTypeConfiguration<WeightEntry>
         builder.Property(we => we.MeasuredAt)
             .IsRequired();
 
+        builder.Property(we => we.Note)
+            .HasMaxLength(WeightEntryConstants.MaxNoteLength)
+            .IsRequired(false);
+
         builder.Property(we => we.Version)
             .IsRowVersion();
         
