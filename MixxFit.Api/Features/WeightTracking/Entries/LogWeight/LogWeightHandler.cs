@@ -64,56 +64,25 @@ public class LogWeightHandler(
         if (weightEntryResult is not WeightEntry newWeightEntry)
             return weightEntryResult.GetErrorOrThrow();
 
+        var goal = await context.WeightGoals
+            .Where(wg =>
+                wg.FitnessProfileId == userId &&
+                wg.GoalSetAt <= measuredAt &&
+                (wg.GoalReachedAt == null || measuredAt <= wg.GoalReachedAt) &&
+                (wg.DeactivatedAt == null || measuredAt < wg.DeactivatedAt))
+            .OrderByDescending(wg => wg.GoalSetAt)
+            .FirstOrDefaultAsync(ct);
+
+        Guid? completedGoalId = null;
+
+        if (goal is not null && goal.ResolveCompletionStatus(newWeightEntry.Weight, newWeightEntry.MeasuredAt))
+            completedGoalId = goal.Id;
+
         context.WeightEntries.Add(newWeightEntry);
-
-        var activeGoal = await ResolveGoalAsync(
-            userId,
-            newWeightEntry.Weight,
-            newWeightEntry.MeasuredAt,
-            ct);
-
-        if (activeGoal is Error goalError)
-            return goalError;
-
-        var completedGoal = activeGoal is WeightGoal;
-
+        
         try
         {
-            try
-            {
-                await context.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateConcurrencyException ex) when (
-                activeGoal is WeightGoal goal &&
-                ex.Entries.Count == 1 &&
-                ReferenceEquals(ex.Entries[0].Entity, goal))
-            {
-                context.Entry(goal).State = EntityState.Detached;
-
-                existing = await GetExistingEntryAsync(
-                    request.Id, userId, ct);
-
-                if (existing is not null)
-                {
-                    context.Entry(newWeightEntry).State =
-                        EntityState.Detached;
-
-                    return ResolveExistingEntry(existing, request);
-                }
-
-                var resolveGoalResult = await ResolveGoalAsync(
-                    userId,
-                    newWeightEntry.Weight,
-                    newWeightEntry.MeasuredAt,
-                    ct);
-
-                if (resolveGoalResult is Error error)
-                    return error;
-
-                completedGoal = resolveGoalResult is WeightGoal;
-
-                await context.SaveChangesAsync(ct);
-            }
+            await context.SaveChangesAsync(ct);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -135,7 +104,7 @@ public class LogWeightHandler(
         }
 
         return LogWeightResponse.MapToResponse(
-            newWeightEntry, completedGoal);
+            newWeightEntry, completedGoalId);
     }
 
     private static Result<LogWeightResponse> ResolveExistingEntry(
@@ -157,37 +126,29 @@ public class LogWeightHandler(
         string userId,
         CancellationToken ct)
     {
-        return await context.WeightEntries
+        var existing = await context.WeightEntries
             .Where(we =>
                 we.FitnessProfileId == userId &&
                 we.Id == id)
             .Select(LogWeightResponse.Projection)
             .FirstOrDefaultAsync(ct);
-    }
 
-    private async Task<Result<WeightGoal?>> ResolveGoalAsync(
-        string userId,
-        Weight weight,
-        DateTime measuredAt,
-        CancellationToken ct)
-    {
-        var activeGoal = await context.WeightGoals
+        if (existing is null)
+            return null;
+
+        // The goal an entry completed is the one reached at the entry's MeasuredAt.
+        var completedGoalId = await context.WeightGoals
             .Where(wg =>
                 wg.FitnessProfileId == userId &&
-                wg.GoalSetAt <= measuredAt &&
-                wg.GoalStatus == GoalStatus.InProgress)
+                wg.GoalReachedAt == existing.MeasuredAt)
+            .Select(wg => (Guid?)wg.Id)
             .FirstOrDefaultAsync(ct);
-    
-        if (activeGoal is null)
-            return (WeightGoal?)null;
 
-        var completionResult = activeGoal.ResolveCompletionStatus(weight, measuredAt);
-
-        if (completionResult is Error error)
-            return error;
-
-        return activeGoal.GoalStatus == GoalStatus.Reached
-            ? activeGoal
-            : null;
+        return existing with
+        {
+            CompletedGoal = completedGoalId is not null,
+            CompletedGoalId = completedGoalId
+        };
     }
+    
 }

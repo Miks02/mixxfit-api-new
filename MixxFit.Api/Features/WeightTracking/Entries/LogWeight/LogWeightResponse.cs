@@ -10,8 +10,9 @@ public record LogWeightResponse
     public DateTime MeasuredAt { get; init; }
     public uint Version { get; init; }
     public bool CompletedGoal { get; init; }
+    public Guid? CompletedGoalId { get; init; }
 
-    public static LogWeightResponse MapToResponse(WeightEntry we, bool completedGoal = false)
+    public static LogWeightResponse MapToResponse(WeightEntry we, Guid? completedGoalId = null)
     {
         return new LogWeightResponse
         {
@@ -19,7 +20,8 @@ public record LogWeightResponse
             Weight = we.Weight.Value,
             MeasuredAt = we.MeasuredAt,
             Version = we.Version,
-            CompletedGoal = completedGoal
+            CompletedGoal = completedGoalId is not null,
+            CompletedGoalId = completedGoalId
         };
     }
     
