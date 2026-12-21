@@ -1,6 +1,7 @@
 using MixxFit.Api.Common.Results;
 using MixxFit.Api.Domain.Entities.FitnessProfiles;
 using MixxFit.Api.Domain.Entities.ValueObjects.Weights;
+using MixxFit.Api.Domain.Entities.WeightGoals;
 
 namespace MixxFit.Api.Domain.Entities.WeightEntries;
 
@@ -17,6 +18,9 @@ public class WeightEntry : IAuditable, ISoftDeletable
     public DateTime? UpdatedAt { get; private set; }
     public bool IsDeleted { get; private set; }
     public DateTime? DeletedAt { get; private set; }
+    
+    public Guid? WeightGoalId { get; private set; }
+    public WeightGoal? WeightGoal { get; private set; }
     
     public uint Version { get; private set; }
     

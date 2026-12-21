@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220121240_AddIndexToWeightEntryForOneActivePerDay";
+    public override string LastMigrationId => "20261221104728_AddOptionalRelationInWeightEntriesForWeightGoals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -408,6 +408,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
 
+                b.Property<Guid?>("WeightGoalId")
+                    .HasColumnType("uuid");
+
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Weight", "MixxFit.Api.Domain.Entities.WeightEntries.WeightEntry.Weight#Weight", b1 =>
                     {
                         b1.IsRequired();
@@ -419,6 +422,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasKey("Id");
+
+                b.HasIndex("WeightGoalId");
 
                 b.HasIndex("FitnessProfileId", "MeasuredDate")
                     .IsUnique()
@@ -629,7 +634,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
+                b.HasOne("MixxFit.Api.Domain.Entities.WeightGoals.WeightGoal", "WeightGoal")
+                    .WithMany()
+                    .HasForeignKey("WeightGoalId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.Navigation("FitnessProfile");
+
+                b.Navigation("WeightGoal");
             });
 
         modelBuilder.Entity("MixxFit.Api.Domain.Entities.WeightGoals.WeightGoal", b =>
