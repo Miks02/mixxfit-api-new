@@ -7,6 +7,8 @@ public record Cursor(DateTime CreatedAt, Guid Id)
 {
     public string Encode() => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(this));
 
+    public static int ClampLimit(int limit) => Math.Clamp(limit, 1, 100);
+    
     public static Cursor? Decode(string value)
     {
         try
