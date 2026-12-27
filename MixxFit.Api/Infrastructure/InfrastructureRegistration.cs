@@ -1,6 +1,6 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentValidation;
-using Microsoft.AspNetCore.Http.Json;
 using MixxFit.Api.Common.Interfaces;
 using MixxFit.Api.Infrastructure.BackgroundServices;
 using MixxFit.Api.Infrastructure.Decorators;
@@ -17,7 +17,8 @@ namespace MixxFit.Api.Infrastructure;
 
 public static class InfrastructureRegistration
 {
-    public static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    public static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration,
+        IHostEnvironment environment)
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSecurity(environment);
@@ -41,8 +42,10 @@ public static class InfrastructureRegistration
         services.AddPersistence(configuration, environment);
         services.AddHandlers();
         services.AddDecorators();
-        services.Configure<JsonOptions>(options =>
-            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+        });
     }
 
     private static void AddHandlers(this IServiceCollection services)
@@ -50,7 +53,6 @@ public static class InfrastructureRegistration
         services.Scan(scan => scan.FromAssemblyOf<Program>()
             .AddClasses(classes => classes.AssignableTo(typeof(IHandler<,>)))
             .AsImplementedInterfaces()
-            .WithScopedLifetime()); 
+            .WithScopedLifetime());
     }
-    
 }
